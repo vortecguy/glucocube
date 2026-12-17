@@ -136,23 +136,83 @@ $("f").addEventListener("submit",async e=>{
 load()
 </script></body></html>)HTML";
 
-static const char PAGE_UPDATE[] PROGMEM = R"HTML(<!doctype html>
+// The update page is sent in two parts with the board's details between them:
+// <script>const B={"board":...,"version":...,"chip":"esp32"|"esp8266"}</script>
+static const char PAGE_UPDATE_A[] PROGMEM = R"HTML(<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GlucoCube update</title>
-<style>body{margin:0;background:#0f1316;color:#e8edf0;font:15px/1.45 system-ui,sans-serif}
-main{max-width:560px;margin:0 auto;padding:20px 16px;display:grid;gap:14px}
+<style>*{box-sizing:border-box}body{margin:0;background:#0f1316;color:#e8edf0;font:15px/1.45 system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 input,button{font:inherit}button{font-weight:600;border:0;border-radius:8px;padding:12px;background:#38c172;color:#fff}
-p{color:#94a2ab;margin:0}a{color:#38c172}</style></head><body><main>
-<h1>Update firmware</h1>
-<p>Choose a GlucoCube <b>firmware.bin</b> built for this board. Keep the device powered until it restarts.</p>
-<form id="f"><input id="file" type="file" accept=".bin" required> <button>Upload</button></form>
-<p id="msg" role="status"></p><p><a href="/">Back to settings</a></p>
+p{color:#94a2ab;margin:0}b{color:#e8edf0}a{color:#38c172}code{color:#e8edf0;font-size:14px;word-break:break-all}
+.box{border:1px solid #26323a;border-radius:10px;padding:12px 14px;display:grid;gap:8px}
+ul{margin:0;padding:0;list-style:none;display:grid;gap:8px;color:#94a2ab}li{display:grid;grid-template-columns:22px 1fr}
+li i{font-style:normal;font-weight:700}li.yes i{color:#38c172}li.no i{color:#ff8a65}li.yes code{color:#38c172}
+#msg.bad{color:#ff8a65}</style></head><body><main>
+<h1>Update firmware</h1><script>const B=)HTML";
+
+static const char PAGE_UPDATE_B[] PROGMEM = R"HTML(</script>
+<p id="dev"></p>
+<div class="box">
+<p><b>The file for this device:</b> <code id="want"></code></p>
+<p>A release on GitHub has several files. Pick the one with the check mark:</p>
+<ul id="files"></ul>
+<p id="latest">Checking GitHub for the latest version…</p>
+<p><a href="https://github.com/vortecguy/glucocube/releases/latest" target="_blank" rel="noopener">GlucoCube releases on GitHub</a></p>
+</div>
+<form id="f"><input id="file" type="file" required> <button>Upload</button></form>
+<p id="msg" role="status"></p>
+<p>Keep the device powered until it restarts. Settings are kept.</p>
+<p><a href="/">Back to settings</a></p>
 </main><script>
-document.getElementById("f").addEventListener("submit",e=>{
-  e.preventDefault();const m=document.getElementById("msg"),fd=new FormData()
-  fd.append("firmware",document.getElementById("file").files[0])
+const $=id=>document.getElementById(id),esp32=B.chip=="esp32"
+const want=esp32?"glucocube-nm-tv-<version>-update.bin":"glucocube-<version>.bin.gz"
+const other=esp32?"Smart Weather Clock":"NM-TV"
+$("dev").innerHTML="This device: <b></b> running GlucoCube <b></b>"
+$("dev").children[0].textContent=B.board;$("dev").children[1].textContent="v"+B.version
+$("want").textContent=want
+// Every file in a release: [use it here?, name, what it is]
+const FILES=esp32?[
+  [1,"glucocube-nm-tv-<version>-update.bin","Use this one: updates this NM-TV over WiFi, on this page."],
+  [0,"glucocube-nm-tv-<version>.bin","The complete image for a new NM-TV, flashed once over USB at address 0x0. It won't install here."],
+  [0,"glucocube-<version>.bin.gz and glucocube-<version>.bin","For the Smart Weather Clock, a different chip."],
+  [0,"…-licenses.zip and SHA256SUMS.txt","License texts and checksums, not firmware."]
+]:[
+  [1,"glucocube-<version>.bin.gz","Use this one: updates this clock over WiFi, on this page. The plain glucocube-<version>.bin works too."],
+  [0,"glucocube-nm-tv-<version>-update.bin and glucocube-nm-tv-<version>.bin","For the NM-TV, a different chip."],
+  [0,"…-licenses.zip and SHA256SUMS.txt","License texts and checksums, not firmware."]]
+for(const [ok,name,what] of FILES){
+  const li=document.createElement("li");li.className=ok?"yes":"no"
+  li.innerHTML="<i></i><span><code></code><br></span>"
+  li.querySelector("i").textContent=ok?"✓":"✗";li.querySelector("code").textContent=name
+  li.querySelector("span").append(what);$("files").append(li)}
+$("file").accept=esp32?".bin":".bin,.gz"
+fetch("https://api.github.com/repos/vortecguy/glucocube/releases/latest").then(r=>r.json()).then(j=>{
+  const tag=String(j.tag_name||"").replace(/^v/,""),l=$("latest")
+  const a=(j.assets||[]).find(a=>esp32?/^glucocube-nm-tv-.*-update\.bin$/.test(a.name):/^glucocube-\d.*\.bin\.gz$/.test(a.name))
+  if(!tag||!a)throw 0
+  if(tag==B.version){l.textContent="This is the latest version, v"+tag+"."}
+  else{l.textContent="Latest version: v"+tag+". Download: ";const k=document.createElement("a");k.href=a.browser_download_url;k.textContent=a.name;l.append(k)}
+}).catch(()=>{$("latest").textContent="Couldn't reach GitHub from this browser. Download the file above from the releases page."})
+// What a file is, from its first bytes: gzip; a complete ESP32 image (starts with blank flash);
+// an app image (0xE9), which is an ESP32 one when the app descriptor's magic sits at byte 32.
+function kind(b){
+  if(b[0]==0x1f&&b[1]==0x8b)return"gz"
+  if(b[0]==0xff)return"full"
+  if(b[0]==0xe9)return b[32]==0x32&&b[33]==0x54&&b[34]==0xcd&&b[35]==0xab?"esp32":"esp8266"
+  return"other"}
+function problem(k){
+  if(k=="other")return"This isn't a GlucoCube firmware file. Download "+want+" from GitHub."
+  if(esp32&&k=="full")return"This is the complete image for the first install over USB. For an update here, use "+want+"."
+  if(esp32?(k!="esp32"):(k!="gz"&&k!="esp8266"))return"This file is for the "+other+", not this device ("+B.board+"). Download "+want+" instead."
+  return""}
+$("f").addEventListener("submit",async e=>{
+  e.preventDefault();const m=$("msg"),file=$("file").files[0];m.className=""
+  const p=problem(kind(new Uint8Array(await file.slice(0,64).arrayBuffer())))
+  if(p){m.className="bad";m.textContent=p;return}
+  const fd=new FormData();fd.append("firmware",file)
   const x=new XMLHttpRequest();x.open("POST","/update")
   x.upload.onprogress=p=>{m.textContent="Uploading "+Math.round(p.loaded*100/p.total)+"%"}
-  x.onload=()=>{m.textContent=x.status==200?"Done. Restarting…":"Update failed: "+x.responseText}
-  x.onerror=()=>{m.textContent="Upload interrupted."};x.send(fd)})
+  x.onload=()=>{if(x.status==200){m.textContent="Done. Restarting…"}else{m.className="bad";m.textContent="Update failed: "+x.responseText}}
+  x.onerror=()=>{m.className="bad";m.textContent="Upload interrupted."};x.send(fd)})
 </script></body></html>)HTML";

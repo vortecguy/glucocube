@@ -359,6 +359,31 @@ void inputs() {
 }
 #endif
 
+// Refuses a file built for the other board before anything is written: the same check the update page
+// makes in the browser. Returns why, or "" when the file looks right for this board.
+String wrongFile(const uint8_t* b, size_t n) {
+#if defined(ESP32)
+    const char* want = "glucocube-nm-tv-<version>-update.bin";
+#else
+    const char* want = "glucocube-<version>.bin.gz";
+#endif
+    if (n < 36) return "";  // too short to tell; the updater checks it
+    const bool gz = b[0] == 0x1f && b[1] == 0x8b;
+    const bool full = b[0] == 0xff;  // a complete ESP32 image starts with blank flash
+    const bool app32 = b[0] == 0xe9 && b[32] == 0x32 && b[33] == 0x54 && b[34] == 0xcd && b[35] == 0xab;
+#if defined(ESP32)
+    if (app32) return "";
+    if (full) return String("This is the complete image for the first install over USB. Use ") + want + ".";
+    if (gz || b[0] == 0xe9) return String("This file is for the Smart Weather Clock, not this NM-TV. Use ") + want + ".";
+#else
+    if (app32 || full) return String("This file is for the NM-TV, not this Smart Weather Clock. Use ") + want + ".";
+    if (gz || b[0] == 0xe9) return "";
+#endif
+    return String("This isn't a GlucoCube firmware file. Use ") + want + ".";
+}
+
+bool firstChunk = false;
+
 void updateUpload() {
     if (!hotspot && settings.adminPassword.length() &&
         !server.authenticate("admin", settings.adminPassword.c_str())) {
@@ -377,10 +402,23 @@ void updateUpload() {
         const bool started = Update.begin((ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000);
 #endif
         if (!started) updateError = "not enough space";
+        firstChunk = true;
     } else if (up.status == UPLOAD_FILE_WRITE) {
-        if (Update.isRunning()) Update.write(up.buf, up.currentSize);
+        if (firstChunk) {
+            firstChunk = false;
+            const String why = wrongFile(up.buf, up.currentSize);
+            if (why.length()) {
+                updateError = why;
+#if defined(ESP32)
+                Update.abort();
+#else
+                Update.end(false);
+#endif
+            }
+        }
+        if (updateError.length() == 0 && Update.isRunning()) Update.write(up.buf, up.currentSize);
     } else if (up.status == UPLOAD_FILE_END) {
-        updateOk = Update.end(true);
+        updateOk = updateError.length() == 0 && Update.end(true);
     } else if (up.status == UPLOAD_FILE_ABORTED) {
         Update.end(false);
     }
@@ -432,7 +470,23 @@ void begin(bool setupHotspot, std::function<String()> statusJson) {
         if (allowed()) server.send_P(200, "text/html", PAGE_SETTINGS);
     });
     server.on("/update", HTTP_GET, [] {
-        if (allowed()) server.send_P(200, "text/html", PAGE_UPDATE);
+        if (!allowed()) return;
+        JsonDocument b;
+        b["board"] = GTV_BOARD_NAME;
+        b["version"] = GLUCOCUBE_VERSION;
+#if defined(ESP32)
+        b["chip"] = "esp32";
+#else
+        b["chip"] = "esp8266";
+#endif
+        String info;
+        serializeJson(b, info);
+        server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+        server.send(200, "text/html", "");
+        server.sendContent_P(PAGE_UPDATE_A);
+        server.sendContent(info);
+        server.sendContent_P(PAGE_UPDATE_B);
+        server.sendContent("");
     });
     server.on("/update", HTTP_POST, updateDone, updateUpload);
     server.on("/api/settings", HTTP_GET, sendSettings);
