@@ -187,12 +187,18 @@ for(const [ok,name,what] of FILES){
   li.querySelector("i").textContent=ok?"✓":"✗";li.querySelector("code").textContent=name
   li.querySelector("span").append(what);$("files").append(li)}
 $("file").accept=esp32?".bin":".bin,.gz"
-fetch("https://api.github.com/repos/vortecguy/glucocube/releases/latest").then(r=>r.json()).then(j=>{
+// Versions such as 0.2.0-beta5 compare as [0,2,0,5]; a final 0.2.0 comes after all of its betas.
+function ver(v){const m=/^(\d+)\.(\d+)\.(\d+)(?:-\D*(\d+))?/.exec(v)||[];return [+m[1]||0,+m[2]||0,+m[3]||0,m[4]===undefined?1e9:+m[4]]}
+function cmp(a,b){a=ver(a);b=ver(b);for(let i=0;i<4;i++)if(a[i]!=b[i])return a[i]-b[i];return 0}
+// GitHub lets browsers keep this answer for a minute; ask afresh so a new release shows at once.
+fetch("https://api.github.com/repos/vortecguy/glucocube/releases/latest",{cache:"no-store"}).then(r=>r.json()).then(j=>{
   const tag=String(j.tag_name||"").replace(/^v/,""),l=$("latest")
   const a=(j.assets||[]).find(a=>esp32?/^glucocube-nm-tv-.*-update\.bin$/.test(a.name):/^glucocube-\d.*\.bin\.gz$/.test(a.name))
   if(!tag||!a)throw 0
-  if(tag==B.version){l.textContent="This is the latest version, v"+tag+"."}
-  else{l.textContent="Latest version: v"+tag+". Download: ";const k=document.createElement("a");k.href=a.browser_download_url;k.textContent=a.name;l.append(k)}
+  const d=cmp(tag,B.version)
+  if(d==0){l.textContent="This device has the latest version, v"+tag+"."}
+  else if(d<0){l.textContent="This device runs v"+B.version+", newer than the latest release on GitHub (v"+tag+"). No update needed."}
+  else{l.textContent="A newer version is out: v"+tag+". Download: ";const k=document.createElement("a");k.href=a.browser_download_url;k.textContent=a.name;l.append(k)}
 }).catch(()=>{$("latest").textContent="Couldn't reach GitHub from this browser. Download the file above from the releases page."})
 // What a file is, from its first bytes: gzip; a complete ESP32 image (starts with blank flash);
 // an app image (0xE9), which is an ESP32 one when the app descriptor's magic sits at byte 32.
