@@ -359,10 +359,30 @@ int16_t graphY(int mgdl, int top, int bottom, int lo, int hi) {
     return bottom - (int32_t)(mgdl - lo) * (bottom - top) / (hi - lo);
 }
 
-// Boluses hang from the top of the graph (height follows the dose); carbs sit on the bottom edge with
-// their grams and food tag. Labels that would overlap move up a row, or are left out.
+// Boluses hang from the top of the graph and carbs rise from the bottom edge, on one scale in grams: a
+// bolus counts as the grams it covers (units x carb ratio), so a bolus that matches its meal is drawn as
+// tall as the meal. Full height is the biggest entry on screen, at least 10 g. Carb bars carry their
+// grams and food tag; labels that would overlap move up a row, or are left out.
+constexpr int16_t MARK_H = 32;    // full-height bar, px
+constexpr float MARK_MIN_G = 10;  // the scale never drops below this
+
 void drawTreatments(Band& b, const ScreenState& s, int16_t top, int16_t bottom) {
     const TreatmentBuffer& tb = *s.treatments;
+    const float gPerUnit = s.carbRatio > 0 ? (float)s.carbRatio : 10.0f;
+    float scaleG = MARK_MIN_G;
+    for (size_t i = 0; i < tb.size(); i++) {
+        const Treatment& t = tb[i];
+        const int64_t age = s.now - t.epoch;
+        if (age < 0 || age > HISTORY_SECONDS) continue;
+        if (t.carbs > scaleG) scaleG = t.carbs;
+        const float covered = t.insulinCenti / 100.0f * gPerUnit;
+        if (covered > scaleG) scaleG = covered;
+    }
+    auto barH = [&](float grams, int16_t minH) {
+        int16_t h = (int16_t)lroundf(grams * MARK_H / scaleG);
+        return h < minH ? minH : h > MARK_H ? MARK_H : h;
+    };
+
     int16_t insRight = -100, carbRight[2] = {-100, -100};
     const int16_t xNow = nowX(s);
     for (size_t i = 0; i < tb.size(); i++) {
@@ -371,11 +391,9 @@ void drawTreatments(Band& b, const ScreenState& s, int16_t top, int16_t bottom) 
         if (age < 0 || age > HISTORY_SECONDS) continue;
         const int16_t x = timeX(s, t.epoch);
         if (t.insulinCenti) {
-            int16_t h = (int16_t)(t.insulinCenti * 34 / 1000);
-            if (h < 5) h = 5;
-            if (h > 30) h = 30;
+            const int16_t h = barH(t.insulinCenti / 100.0f * gPerUnit, t.automatic ? 2 : 3);
             const int16_t w = t.automatic ? 3 : 5;
-            b.fillRect(x - w / 2, top + 12, w, t.automatic ? (h < 8 ? h : 8) : h, t.automatic ? INSULIN_AUTO : INSULIN);
+            b.fillRect(x - w / 2, top + 12, w, h, t.automatic ? INSULIN_AUTO : INSULIN);
             if (!t.automatic) {
                 char u[8];
                 const int tenths = (t.insulinCenti + 5) / 10;
@@ -389,22 +407,23 @@ void drawTreatments(Band& b, const ScreenState& s, int16_t top, int16_t bottom) 
             }
         }
         if (t.carbs) {
-            b.triangle(x, bottom - 8, x - 4, bottom - 1, x + 4, bottom - 1, CARBS);
+            const int16_t h = barH(t.carbs, 3);
+            b.fillRect(x - 2, bottom - h, 5, h, CARBS);
             char g[8];
             snprintf(g, sizeof g, "%ug", (unsigned)t.carbs);
             const int16_t gw = b.textWidth(u8g2_font_helvB08_tf, g);
             const int16_t tw = t.tag[0] ? b.textWidth(u8g2_font_helvR08_tf, t.tag) + 3 : 0;
-            int16_t lx = x - gw / 2;
-            if (lx < GRAPH_LEFT) lx = GRAPH_LEFT;
+            int16_t lx = x + 4;
             for (int row = 0; row < 2; row++) {
                 if (lx <= carbRight[row] + 3) continue;
-                const int16_t base = bottom - 11 - row * 11;
+                const int16_t base = bottom - 2 - row * 11;
                 const bool withTag = tw && lx + gw + tw <= xNow;
                 const int16_t right = lx + gw + (withTag ? tw : 0);
                 if (right > xNow + 1) {
-                    lx = xNow + 1 - gw;
+                    lx = x - 4 - gw;  // no room before now: to the left of the bar
                     if (lx <= carbRight[row] + 3) continue;
                 }
+                b.fillRect(lx - 1, base - 8, gw + (withTag ? tw : 0) + 2, 10, BLACK);  // readable over the curves
                 b.text(u8g2_font_helvB08_tf, lx, base, g, CARBS);
                 if (withTag) b.text(u8g2_font_helvR08_tf, lx + gw + 3, base, t.tag, LIGHT);
                 carbRight[row] = lx + gw + (withTag ? tw : 0);
@@ -671,6 +690,61 @@ void drawLargeValue(Band& b, const ScreenState& s) {
     b.textCentered(u8g2_font_helvR12_tf, W / 2, 234, age, minutes >= s.warnMinutes ? ORANGE : GRAY);
 }
 
+// Large value, trend arrow and delta on top; active carbs and IOB as two big tiles below.
+void drawLargeOnBoard(Band& b, const ScreenState& s) {
+    const int minutes = ageMinutes(s);
+    const bool stale = minutes >= s.staleMinutes;
+    drawTopBar(b, s);
+    drawValue(b, s, u8g2_font_logisoso78_tn, u8g2_font_logisoso50_tr, 6, 120, false, stale);
+
+    constexpr int16_t colX = 206;  // the right-hand column: arrow, delta, estimate
+    if (stale) {
+        b.textCentered(u8g2_font_helvB12_tf, colX, 70, "NO NEW", ORANGE);
+        b.textCentered(u8g2_font_helvB12_tf, colX, 88, "BG", ORANGE);
+    } else {
+        const Reading& r = s.readings->latest();
+        const bool doubled = r.trend == Trend::DoubleUp || r.trend == Trend::DoubleDown;
+        trendArrows(b, colX, 62, doubled ? 30 : 46, r.trend, WHITE);
+        char delta[10];
+        if (formatDelta(*s.readings, s.units, delta, sizeof delta))
+            b.textCentered(u8g2_font_helvB14_tf, colX, 110, delta, WHITE);
+        if (frame.haveEst) {
+            char v[8];
+            if (frame.est <= 39) {
+                snprintf(v, sizeof v, s.units == Units::MmolL ? "<2.2" : "<40");
+            } else if (frame.est >= 401) {
+                snprintf(v, sizeof v, s.units == Units::MmolL ? ">22" : ">400");
+            } else {
+                formatGlucose(frame.est, s.units, v, sizeof v);
+            }
+            b.textCentered(u8g2_font_helvR10_tf, colX, 132, "est", GRAY);
+            b.textCentered(u8g2_font_helvB14_tf, colX, 150, v, levelColor(levelOf(frame.est, s.limits)));
+        }
+    }
+
+    // The tiles. Gray when the reading or Gluroo's IOB is old, as in the pill on the main screen.
+    constexpr int16_t top = 160, h = 76, gap = 6, tileW = (W - 8 - gap) / 2;
+    if (!b.touches(top, top + h)) return;
+    const bool carbsGray = stale;
+    const bool iobGray = stale || s.iobStale || !s.haveDeviceIob;
+    char carbs[8], ins[10];
+    snprintf(carbs, sizeof carbs, "%dg", carbsOnBoard(*s.treatments, s.now, s.carbMinutes, s.carbPeakMin));
+    if (s.haveDeviceIob) {
+        formatUnits(s.deviceIobCenti, ins, sizeof ins);
+    } else {
+        snprintf(ins, sizeof ins, "--");
+    }
+    const int16_t lx = 4, rx = 4 + tileW + gap;
+    b.roundRect(lx, top, tileW, h, 10, carbsGray ? DIM : CARBS);
+    b.roundRect(rx, top, tileW, h, 10, iobGray ? DIM : PILL_INSULIN);
+    const uint16_t ct = carbsGray ? GRAY : PILL_TEXT, it = iobGray ? GRAY : PILL_TEXT;
+    b.textCentered(u8g2_font_helvB10_tf, lx + tileW / 2, top + 17, "ACTIVE CARBS", ct);
+    b.textCentered(u8g2_font_helvB10_tf, rx + tileW / 2, top + 17, !stale && s.iobStale ? "IOB OLD" : "IOB", it);
+    const uint8_t* big = u8g2_font_logisoso42_tr;
+    b.textCentered(b.textWidth(big, carbs) <= tileW - 4 ? big : u8g2_font_logisoso34_tr, lx + tileW / 2, top + 67, carbs, ct);
+    b.textCentered(b.textWidth(big, ins) <= tileW - 4 ? big : u8g2_font_logisoso34_tr, rx + tileW / 2, top + 67, ins, it);
+}
+
 void drawMessage(Band& b, const ScreenState& s, uint16_t titleColor) {
     char clock[12];
     formatClock(s, clock, sizeof clock);
@@ -719,7 +793,9 @@ void renderBand(Adafruit_GFX& gfx, U8G2_FOR_ADAFRUIT_GFX& u8, int16_t bandTop, c
         case ScreenMode::Glucose:
             if (s.readings == nullptr || s.readings->empty()) {
                 drawMessage(b, s, WHITE);
-            } else if (s.view == View::LargeValue) {
+            } else if (s.view == View::LargeOnBoard && showsTreatments(s)) {
+                drawLargeOnBoard(b, s);
+            } else if (s.view != View::ValueAndGraph) {
                 drawLargeValue(b, s);
             } else {
                 drawValueAndGraph(b, s);

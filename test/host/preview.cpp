@@ -237,6 +237,58 @@ int main() {
     s.forecast = false;
     render("27-gluroo-forecast-off", s);
 
+    // The large carbs and IOB view (NM-TV long press).
+    s = gluroo(base(&lunch));
+    s.treatments = &lunchT;
+    glurooIob(s);
+    s.basals = &mealB;
+    s.use24h = false;
+    s.view = View::LargeOnBoard;
+    render("29-large-onboard", s);
+    s.iobStale = true;
+    render("30-large-onboard-iob-old", s);
+    s = gluroo(base(&lost));
+    s.treatments = &lunchT;
+    glurooIob(s);
+    s.view = View::LargeOnBoard;
+    render("31-large-onboard-stale", s);
+    s = gluroo(base(&steady));
+    s.treatments = &noneT;
+    s.haveDeviceIob = true;
+    s.deviceIobCenti = -40;
+    s.view = View::LargeOnBoard;
+    render("32-large-onboard-negative-iob", s);
+
+    // Carb and bolus bars share one gram scale (bolus x carb ratio), at least 10 g full height.
+    // A small snack: 6 g with 0.8 u (covers 4 g), so the scale stays at 10 g.
+    ReadingBuffer snack = series([](double t) { return t > 0.4 ? 108 + 4 * sin(t * 8) : 108 + (0.4 - t) * 40; },
+                                 Trend::Flat);
+    TreatmentBuffer snackT;
+    treat(snackT, 70, 0, 6, "Grapes");
+    treat(snackT, 68, 0.8, 0, "");
+    treat(snackT, 130, 0.3, 0, "", true);
+    treat(snackT, 25, 0.2, 0, "", true);
+    s = gluroo(base(&snack));
+    s.treatments = &snackT;
+    glurooIob(s);
+    s.basals = &mealB;
+    render("33-scale-small-snack", s);
+
+    // 60 g: a matched 12 u bolus (bars the same height), then 15 g with only 1.5 u (covers 7.5 g: a miss).
+    ReadingBuffer big = series([](double t) { return t > 0.6 ? 115 + 3 * sin(t * 9) : t > 0.25 ? 115 + (0.6 - t) * 120 : 157 + (0.25 - t) * 150; },
+                               Trend::FortyFiveUp);
+    TreatmentBuffer bigT;
+    treat(bigT, 112, 12.0, 0, "");
+    treat(bigT, 110, 0, 60, "Pasta");
+    treat(bigT, 40, 0, 15, "Apple");
+    treat(bigT, 38, 1.5, 0, "");
+    treat(bigT, 150, 0.4, 0, "", true);
+    s = gluroo(base(&big));
+    s.treatments = &bigT;
+    glurooIob(s);
+    s.basals = &mealB;
+    render("34-scale-60g-meal", s);
+
     // 12 minutes old: the age turns orange before the stale limit.
     ReadingBuffer late = series([](double t) { return 130 + 10 * sin(t * 4); }, Trend::Flat, 12);
     s = gluroo(base(&late));

@@ -1,11 +1,17 @@
 #include "NightscoutClient.h"
 
 #include <ArduinoJson.h>
-#include <Hash.h>
 #include <time.h>
 
+#if defined(ESP32)
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+#include <mbedtls/sha1.h>
+#else
 #include <ESP8266HTTPClient.h>
+#include <Hash.h>
 #include <WiFiClientSecureBearSSL.h>
+#endif
 
 #include "NightscoutParse.h"
 #include "RootCAs.h"
@@ -40,16 +46,33 @@ String tokenParam(const Settings& s) {
     return t;
 }
 
+#if defined(ESP32)
+// Nightscout's api-secret header: the SHA-1 of the token, in lower-case hex.
+String sha1(const String& text) {
+    uint8_t d[20];
+    mbedtls_sha1_ret(reinterpret_cast<const uint8_t*>(text.c_str()), text.length(), d);
+    char hex[41];
+    for (int i = 0; i < 20; i++) snprintf(hex + 2 * i, 3, "%02x", d[i]);
+    return String(hex);
+}
+#endif
+
 // One GET in flight. Kept together so the TLS client outlives the HTTP client that reads through it.
 struct Request {
+#if defined(ESP32)
+    WiFiClientSecure secure;
+#else
     BearSSL::X509List* anchors = nullptr;  // freed with the request, so it holds no heap between fetches
     BearSSL::WiFiClientSecure secure;
+#endif
     WiFiClient plain;
     HTTPClient http;
     ~Request() {
         http.end();
         secure.stop();
+#if !defined(ESP32)
         delete anchors;
+#endif
     }
 };
 
@@ -64,7 +87,11 @@ Result open(const Settings& s, const char* step, const String& path, Request& re
     // https for Gluroo and hosted sites; plain http for a Nightscout on the home network.
     const bool tls = url.startsWith("https://");
     diag.heapBefore = ESP.getFreeHeap();
+#if defined(ESP32)
+    diag.maxBlockBefore = ESP.getMaxAllocHeap();
+#else
     diag.maxBlockBefore = ESP.getMaxFreeBlockSize();
+#endif
     if (tls) {
         // Only the roots this host needs: each one held costs heap the connection needs.
         String host = url.substring(8);
@@ -74,6 +101,12 @@ Result open(const Settings& s, const char* step, const String& path, Request& re
         if (colon >= 0) host = host.substring(0, colon);
         host.toLowerCase();
         const bool gluroo = host.endsWith(".gluroo.com") || host == "gluroo.com";
+#if defined(ESP32)
+        // The ESP32 has the memory for full 16 KB TLS records; mbedTLS sizes its own buffers.
+        req.secure.setCACert(gluroo ? AMAZON_ROOT_CA_1 : NIGHTSCOUT_ROOT_CAS);
+        req.secure.setHandshakeTimeout(15);
+        diag.tlsBuffer = 16384;
+#else
         req.anchors = new BearSSL::X509List(gluroo ? AMAZON_ROOT_CA_1 : NIGHTSCOUT_ROOT_CAS);
         req.secure.setTrustAnchors(req.anchors);
         // Gluroo's servers (AWS) send records of up to 16 KB and do not shorten them on request (no MFLN),
@@ -84,6 +117,7 @@ Result open(const Settings& s, const char* step, const String& path, Request& re
         diag.tlsBuffer = diag.maxBlockBefore > full + 256 ? full : small;
         req.secure.setBufferSizes(diag.tlsBuffer, 512);
         req.secure.setTimeout(15);
+#endif
     }
 
     HTTPClient& http = req.http;
@@ -97,7 +131,11 @@ Result open(const Settings& s, const char* step, const String& path, Request& re
     const int status = http.GET();
     diag.heapDuring = ESP.getFreeHeap();  // with the TLS session open: the real headroom
     diag.httpStatus = status;
+#if defined(ESP32)
+    diag.sslError = tls ? req.secure.lastError(nullptr, 0) : 0;
+#else
     diag.sslError = tls ? req.secure.getLastSSLError() : 0;
+#endif
     if (status <= 0) return Result::NetworkError;
     if (status == 401 || status == 403) return Result::BadCredentials;
     if (status != 200) return Result::ServerError;

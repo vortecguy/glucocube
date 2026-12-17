@@ -1,4 +1,5 @@
-// GlucoCube: Dexcom Share glucose on the ESP8266 "Smart Weather Clock".
+// GlucoCube: Dexcom Share / Nightscout / Gluroo glucose on the ESP8266 "Smart Weather Clock" and the
+// ESP32 NM-TV-154.
 //
 // Start-up: no WiFi settings -> setup hotspot with the settings
 // page. Otherwise join WiFi, set the clock over NTP (TLS needs it), then poll Dexcom Share shortly
@@ -7,8 +8,14 @@
 #include <ArduinoJson.h>
 #include <time.h>
 
+#if defined(ESP32)
+#include <ESPmDNS.h>
+#include <WiFi.h>
+#include <esp_system.h>
+#else
 #include <ESP8266WiFi.h>
 #include <ESP8266mDNS.h>
+#endif
 
 #include "Board.h"
 #include "DexcomClient.h"
@@ -69,7 +76,13 @@ int64_t utcNow() { return (int64_t)time(nullptr); }
 // "glucocube-57d9dd": unique per device (the chip ID, the last 3 bytes of the MAC), so several
 // units on one network each answer at their own <name>.local.
 String deviceName() {
+#if defined(ESP32)
+    const uint64_t mac = ESP.getEfuseMac();  // bytes in transmission order, first byte lowest
+    const uint32_t id = ((uint32_t)((mac >> 24) & 0xFF) << 16) | ((uint32_t)((mac >> 32) & 0xFF) << 8) |
+                        (uint32_t)((mac >> 40) & 0xFF);
+#else
     const uint32_t id = ESP.getChipId();
+#endif
     char buf[24];
     snprintf(buf, sizeof buf, "glucocube-%06x", (unsigned)id);
     return String(buf);
@@ -174,9 +187,14 @@ String statusJson() {
     }
     doc["brightnessNow"] = appliedBrightness;
     doc["freeHeap"] = ESP.getFreeHeap();
+#if defined(ESP32)
+    doc["maxBlock"] = ESP.getMaxAllocHeap();
+    doc["resetReason"] = (int)esp_reset_reason();
+#else
     doc["maxBlock"] = ESP.getMaxFreeBlockSize();
     doc["resetReason"] = ESP.getResetReason();
     doc["resetInfo"] = ESP.getResetInfo();
+#endif
     const dexcom::Diag& d = dexcom::lastDiag();
     JsonObject dx = doc["dexcomLast"].to<JsonObject>();
     dx["step"] = d.step;
@@ -210,8 +228,13 @@ void startSetup() {
 
 void startWifi() {
     phase = Phase::Connecting;
+#if defined(ESP32)
+    WiFi.setHostname(deviceName().c_str());  // must come before the mode is set
+    WiFi.mode(WIFI_STA);
+#else
     WiFi.mode(WIFI_STA);
     WiFi.hostname(deviceName());
+#endif
     WiFi.begin(settings.wifiSsid.c_str(), settings.wifiPassword.c_str());
     connectStartedMs = millis();
     line1Text = String("Joining ") + settings.wifiSsid;
@@ -316,7 +339,11 @@ void onConnected() {
     MDNS.begin(deviceName().c_str());
     MDNS.addService("http", "tcp", 80);
     portal::begin(false, statusJson);
+#if defined(ESP32)
+    configTzTime(settings.timezone.c_str(), "pool.ntp.org", "time.nist.gov");
+#else
     configTime(settings.timezone.c_str(), "pool.ntp.org", "time.nist.gov");
+#endif
     phase = Phase::WaitingForClock;
     line1Text = String("Connected to ") + settings.wifiSsid;
     showMessage(ScreenMode::Waiting, "Setting the clock", line1Text.c_str(), "Settings at", ipText.c_str());
@@ -374,6 +401,55 @@ void onBrightnessChanged(int previewLevel) {
     }
 }
 
+#if defined(GTV_TOUCH_PIN)
+// The case's touch pad: a tap switches between the normal screen and the large value; a hold of 2 s
+// switches to the large carbs and IOB view (and back). touchRead() drops when a finger is on the pad;
+// the resting level is tracked slowly, so humidity and temperature drift do not count as touches.
+namespace touch {
+constexpr uint32_t SAMPLE_MS = 20;
+constexpr uint32_t HOLD_MS = 2000;
+float rest = 0;
+bool down = false;
+uint8_t streak = 0;
+uint32_t downAt = 0, lastSample = 0;
+bool holdFired = false;
+
+void switchView(View v) {
+    screen.view = v;
+    dirty = true;
+}
+
+void poll() {
+    if (millis() - lastSample < SAMPLE_MS) return;
+    lastSample = millis();
+    const int v = touchRead(GTV_TOUCH_PIN);
+    if (v <= 0) return;
+    if (rest == 0) rest = v;
+    const bool pressed = v < rest * 0.85f;
+    const bool released = v > rest * 0.92f;
+    if (!down) {
+        rest += (v - rest) * 0.01f;
+        streak = pressed ? streak + 1 : 0;
+        if (streak >= 3) {  // 60 ms: not a glitch
+            down = true;
+            downAt = millis();
+            holdFired = false;
+        }
+        return;
+    }
+    if (!holdFired && millis() - downAt >= HOLD_MS) {
+        holdFired = true;
+        switchView(screen.view == View::LargeOnBoard ? View::ValueAndGraph : View::LargeOnBoard);
+    }
+    if (released) {
+        down = false;
+        streak = 0;
+        if (!holdFired) switchView(screen.view == View::ValueAndGraph ? View::LargeValue : View::ValueAndGraph);
+    }
+}
+}  // namespace touch
+#endif
+
 }  // namespace
 
 void setup() {
@@ -409,6 +485,9 @@ void setup() {
 
 void loop() {
     portal::loop();
+#if defined(GTV_TOUCH_PIN)
+    touch::poll();
+#endif
     if (portal::restartRequested()) {
         delay(200);
         ESP.restart();
@@ -447,7 +526,9 @@ void loop() {
             if (watchWifi()) fetchIfDue();  // no fetches while offline: they would only time out
             break;
     }
+#if !defined(ESP32)
     MDNS.update();
+#endif
 
     static bool testWasActive = false;
     const bool testNow = display::testActive();

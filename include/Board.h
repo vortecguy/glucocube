@@ -1,8 +1,37 @@
-// Pin map of the "Smart Weather Clock": ESP8266 (ESP-12), 4 MB flash, 240x240 ST7789, no buttons.
-// Sources: the stock firmware analysis in smartclock-oss, the smalltv-mod hardware notes, and
-// testing on two units. Every pin can be overridden with a build flag (for example -DGTV_TFT_DC=12)
-// for clones that differ, or changed at run time through /api/panel.
+// Pin maps. Every pin can be overridden with a build flag (for example -DGTV_TFT_DC=12) for clones
+// that differ, or changed at run time through /api/panel.
 #pragma once
+
+#if defined(GTV_BOARD_NM_TV)
+// NM-TV-154 ("Bitcoin lottery miner", NMMiner): ESP32-WROOM-32E, 4 MB flash, 1.54" 240x240 ST7789,
+// a capacitive touch pad on the case. Sources: NMMiner's published schematic and its NM-TV custom
+// firmware guide, and the smalltv-mod hardware notes.
+#define GTV_BOARD_NAME "NM-TV-154 (ESP32)"
+#define GTV_TFT_SCLK 14
+#define GTV_TFT_MOSI 13
+#define GTV_TFT_DC 2
+#define GTV_TFT_CS 15
+#define GTV_TFT_RST -1           // the panel's reset is tied to the ESP32's EN line
+#define GTV_BACKLIGHT 19         // TFT_LED_EN, active low
+#define GTV_PANEL_POWER 21       // TFT_EN: low powers the panel
+#define GTV_TOUCH_PIN 32         // touch channel T9, through R12
+// The panel is mounted upside down relative to the driver's default, as on the clock.
+#ifndef GTV_TFT_ROTATION
+#define GTV_TFT_ROTATION 2
+#endif
+// Plenty of RAM: bigger bands mean fewer SPI transfers per screen.
+#define GTV_BAND_ROWS 40
+#define GTV_SPI_HZ 40000000
+#define GTV_SPI_MODE 0
+#define GTV_BACKLIGHT_ACTIVE_LOW 1
+#ifndef GTV_TFT_INVERT
+#define GTV_TFT_INVERT 1
+#endif
+
+#else
+// "Smart Weather Clock": ESP8266 (ESP-12), 4 MB flash, 240x240 ST7789, no buttons.
+// Sources: the stock firmware analysis in smartclock-oss, the smalltv-mod hardware notes, and
+// testing on two units.
 
 #define GTV_BOARD_NAME "Smart Weather Clock (ESP8266)"
 #ifndef GTV_TFT_SCLK
@@ -48,3 +77,5 @@
 #ifndef GTV_TFT_INVERT
 #define GTV_TFT_INVERT 1
 #endif
+
+#endif  // board

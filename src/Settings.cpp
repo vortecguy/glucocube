@@ -45,10 +45,18 @@ PanelConfig boardPanel() {
 }  // namespace
 
 bool panelConfigValid(const PanelConfig& c) {
+#if defined(ESP32)
+    // Output-capable GPIOs that are not flash, strapping-only or input-only pins.
+    static const int8_t ok[] = {2, 4, 5, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 25, 26, 27, 32, 33};
+#else
     static const int8_t ok[] = {0, 2, 4, 12, 13, 14, 15, 16};
+#endif
     auto allowed = [](int8_t pin, bool optional) {
         if (pin < 0) return optional;
         if (pin == GTV_BACKLIGHT) return false;
+#if defined(GTV_PANEL_POWER)
+        if (pin == GTV_PANEL_POWER) return false;
+#endif
         for (int8_t o : ok)
             if (o == pin) return true;
         return false;
@@ -70,7 +78,11 @@ static const char* SETTINGS_FILE = "/settings.json";
 
 void Settings::load() {
     panel = boardPanel();
+#if defined(ESP32)
+    if (!LittleFS.begin(true)) return;  // formats the partition on first start
+#else
     if (!LittleFS.begin()) return;
+#endif
     File f = LittleFS.open(SETTINGS_FILE, "r");
     if (!f) return;
     JsonDocument doc;

@@ -2,8 +2,13 @@
 
 #include <ArduinoJson.h>
 
+#if defined(ESP32)
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+#else
 #include <ESP8266HTTPClient.h>
 #include <WiFiClientSecureBearSSL.h>
+#endif
 
 #include "DexcomParse.h"
 #include "RootCAs.h"
@@ -31,6 +36,14 @@ Response post(const Settings& s, const char* step, const String& path, const Str
     diag = Diag();
     diag.step = step;
     const String url = String("https://") + host(s.region) + "/ShareWebServices/Services/" + path;
+#if defined(ESP32)
+    WiFiClientSecure client;
+    client.setCACert(DEXCOM_ROOT_CAS);
+    client.setHandshakeTimeout(15);
+    diag.heapBefore = ESP.getFreeHeap();
+    diag.maxBlockBefore = ESP.getMaxAllocHeap();
+    diag.tlsBuffer = 16384;
+#else
     BearSSL::WiFiClientSecure client;
     static BearSSL::X509List* anchors = nullptr;
     if (anchors == nullptr) anchors = new BearSSL::X509List(DEXCOM_ROOT_CAS);
@@ -46,6 +59,7 @@ Response post(const Settings& s, const char* step, const String& path, const Str
     diag.tlsBuffer = roomy ? full : small;
     client.setBufferSizes(diag.tlsBuffer, 1024);
     client.setTimeout(15);
+#endif
     HTTPClient http;
     http.setTimeout(15000);
     http.setReuse(false);
@@ -57,7 +71,11 @@ Response post(const Settings& s, const char* step, const String& path, const Str
     if (res.status > 0) res.body = http.getString();
     diag.httpStatus = res.status;
     diag.bodyBytes = res.body.length();
+#if defined(ESP32)
+    diag.sslError = client.lastError(nullptr, 0);
+#else
     diag.sslError = client.getLastSSLError();
+#endif
     http.end();
     return res;
 }

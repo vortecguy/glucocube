@@ -18,7 +18,8 @@ enum class ScreenMode : uint8_t {
     Error,       // a problem the user has to fix (wrong password, ...)
 };
 
-enum class View : uint8_t { ValueAndGraph, LargeValue };
+// LargeOnBoard: a large value with the trend arrow, and big active carbs and IOB tiles (Nightscout/Gluroo).
+enum class View : uint8_t { ValueAndGraph, LargeValue, LargeOnBoard };
 
 struct ScreenState {
     ScreenMode mode = ScreenMode::Connecting;

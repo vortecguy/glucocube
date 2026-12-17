@@ -5,12 +5,20 @@
 #include <ArduinoJson.h>
 #include <DNSServer.h>
 
+#if defined(ESP32)
+#include <Update.h>
+#include <WebServer.h>
+#include <WiFi.h>
+using WebServerT = WebServer;
+#else
 #include <ESP8266WebServer.h>
 #include <ESP8266WiFi.h>
 #include <Updater.h>
 #include <WiFiUdp.h>
 using WebServerT = ESP8266WebServer;
+#endif
 
+#include "Board.h"
 #include "Display.h"
 #include "PortalHtml.h"
 #include "Schedule.h"
@@ -248,6 +256,58 @@ void panel() {
     server.send(200, "application/json", out);
 }
 
+#if defined(ESP32) && defined(GTV_TOUCH_PIN)
+// GET /api/inputs?ms=10000 -> samples every touch channel the display does not use and the input-only
+// pins, and reports each one's range (a touch lowers a touch value; a touch chip flips a digital pin).
+// For finding and checking the pad: call it, then tap or hold the case while it runs. Read-only;
+// blocks the device for up to 15 s.
+void inputs() {
+    if (!allowed()) return;
+    uint32_t ms = server.hasArg("ms") ? (uint32_t)server.arg("ms").toInt() : 10000;
+    if (ms > 15000) ms = 15000;
+    static const uint8_t touchPins[] = {0, 4, 12, 27, 32, 33};
+    static const uint8_t inPins[] = {34, 35, 36, 39};
+    constexpr size_t nt = sizeof touchPins, ni = sizeof inPins;
+    int first[nt], lo[nt], hi[nt];
+    int dFirst[ni], dChanges[ni], dLast[ni];
+    for (size_t i = 0; i < nt; i++) first[i] = lo[i] = hi[i] = touchRead(touchPins[i]);
+    for (size_t i = 0; i < ni; i++) {
+        pinMode(inPins[i], INPUT);
+        dFirst[i] = dLast[i] = digitalRead(inPins[i]);
+        dChanges[i] = 0;
+    }
+    const uint32_t start = millis();
+    while (millis() - start < ms) {
+        for (size_t i = 0; i < nt; i++) {
+            const int v = touchRead(touchPins[i]);
+            if (v < lo[i]) lo[i] = v;
+            if (v > hi[i]) hi[i] = v;
+        }
+        for (size_t i = 0; i < ni; i++) {
+            const int v = digitalRead(inPins[i]);
+            if (v != dLast[i]) { dChanges[i]++; dLast[i] = v; }
+        }
+        delay(5);
+    }
+    JsonDocument doc;
+    doc["ms"] = ms;
+    doc["pad"] = GTV_TOUCH_PIN;
+    for (size_t i = 0; i < nt; i++) {
+        JsonObject o = doc["touch" + String(touchPins[i])].to<JsonObject>();
+        o["first"] = first[i];
+        o["min"] = lo[i];
+        o["max"] = hi[i];
+    }
+    for (size_t i = 0; i < ni; i++) {
+        JsonObject o = doc["gpio" + String(inPins[i])].to<JsonObject>();
+        o["start"] = dFirst[i];
+        o["changes"] = dChanges[i];
+    }
+    String out;
+    serializeJson(doc, out);
+    server.send(200, "application/json", out);
+}
+#else
 // GET /api/inputs?ms=10000 -> samples the GPIOs the panel and backlight do not use, plus A0 on the
 // ESP8266, and reports how often each changed. For finding a touch pad or button on a clone: call
 // it, then tap or hold the case while it runs. Read-only; blocks the device for up to 15 s.
@@ -297,6 +357,7 @@ void inputs() {
     serializeJson(doc, out);
     server.send(200, "application/json", out);
 }
+#endif
 
 void updateUpload() {
     if (!hotspot && settings.adminPassword.length() &&
@@ -309,8 +370,12 @@ void updateUpload() {
         updateError = "";
         // As in the core's own update server: stop UDP users (mDNS, NTP) so the upload has the
         // memory, and offer the whole free space; gzip-compressed images (.bin.gz) are accepted.
+#if defined(ESP32)
+        const bool started = Update.begin(UPDATE_SIZE_UNKNOWN);  // plain .bin only: no gzip on the ESP32
+#else
         WiFiUDP::stopAll();
         const bool started = Update.begin((ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000);
+#endif
         if (!started) updateError = "not enough space";
     } else if (up.status == UPLOAD_FILE_WRITE) {
         if (Update.isRunning()) Update.write(up.buf, up.currentSize);
@@ -328,7 +393,11 @@ void updateDone() {
         restart = true;
         restartAt = millis() + 1500;
     } else {
+#if defined(ESP32)
+        String why = updateError.length() ? updateError : String(Update.errorString());
+#else
         String why = updateError.length() ? updateError : Update.getErrorString();
+#endif
         if (why.length() == 0) why = "upload failed";
         server.send(500, "text/plain", why);
     }
