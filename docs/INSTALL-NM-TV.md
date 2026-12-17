@@ -84,7 +84,7 @@ Later versions install over WiFi, with no cable:
 1. Download **`glucocube-nm-tv-<version>-update.bin`** from the releases page. Use this smaller file here, not the complete image, and not the `.bin.gz` file for the Smart Weather Clock.
 2. Open `http://<display's address>/update`, choose the file and upload it. The display restarts in about 20 seconds and keeps its settings.
 
-The update page shows the board and version, lists every file in a release with a check mark on the one to use, and links straight to the newest one on GitHub. It refuses a file built for the other board, or the complete USB image, before anything is written.
+From the release after 0.2.0-beta5 on, the update page has a **Download and install** button whenever a newer version is out: the browser downloads the right file, checks it against its published checksum and installs it, with nothing to find or save. It needs a browser with internet access. The page also shows the board and version, lists every file in a release with a check mark on the one to use, and links straight to the newest one on GitHub. It refuses a file built for the other board, or the complete USB image, before anything is written.
 
 If an update over WiFi ever fails and the display won't start, repeat steps 1 to 3 over USB. Skip the erase to keep your settings.
 

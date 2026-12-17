@@ -137,6 +137,8 @@ esptool.py --chip esp32 merge_bin -o glucocube-nm-tv.bin --flash_mode dio --flas
   0x10000 .pio/build/nm_tv/firmware.bin
 ```
 
+`tools/make-release.sh` builds a release: both firmwares, the files for the GitHub release in `release/<version>/`, and `docs/firmware/` (`latest.json` and the two update files, kept for the newest release only). The update page's **Download and install** button reads `docs/firmware` from the project site, since a web page can't fetch GitHub's release downloads but can fetch from GitHub Pages; the button downloads the file in the browser, checks its SHA-256 and uploads it to the device.
+
 The documentation graphics and the flyer are drawn from the previews with headless Chrome: `python3 tools/doc_images.py`; the project page with `python3 tools/site.py`.
 
 Tests and screen previews run on your computer with the firmware's own drawing code (macOS or Linux, C++17 compiler):

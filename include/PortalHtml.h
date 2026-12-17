@@ -147,7 +147,7 @@ input,button{font:inherit}button{font-weight:600;border:0;border-radius:8px;padd
 p{color:#94a2ab;margin:0}b{color:#e8edf0}a{color:#38c172}code{color:#e8edf0;font-size:14px;word-break:break-all}
 .box{border:1px solid #26323a;border-radius:10px;padding:12px 14px;display:grid;gap:8px}
 ul{margin:0;padding:0;list-style:none;display:grid;gap:8px;color:#94a2ab}li{display:grid;grid-template-columns:22px 1fr}
-li i{font-style:normal;font-weight:700}li.yes i{color:#38c172}li.no i{color:#ff8a65}li.yes code{color:#38c172}
+li i{font-style:normal;font-weight:700}button:disabled{opacity:.5}li.yes i{color:#38c172}li.no i{color:#ff8a65}li.yes code{color:#38c172}
 #msg.bad{color:#ff8a65}</style></head><body><main>
 <h1>Update firmware</h1><script>const B=)HTML";
 
@@ -157,7 +157,8 @@ static const char PAGE_UPDATE_B[] PROGMEM = R"HTML(</script>
 <p><b>The file for this device:</b> <code id="want"></code></p>
 <p>A release on GitHub has several files. Pick the one with the check mark:</p>
 <ul id="files"></ul>
-<p id="latest">Checking GitHub for the latest version…</p>
+<p id="latest">Checking for the latest version…</p>
+<button id="auto" type="button" hidden></button>
 <p><a href="https://github.com/vortecguy/glucocube/releases/latest" target="_blank" rel="noopener">GlucoCube releases on GitHub</a></p>
 </div>
 <form id="f"><input id="file" type="file" required> <button>Upload</button></form>
@@ -190,16 +191,21 @@ $("file").accept=esp32?".bin":".bin,.gz"
 // Versions such as 0.2.0-beta5 compare as [0,2,0,5]; a final 0.2.0 comes after all of its betas.
 function ver(v){const m=/^(\d+)\.(\d+)\.(\d+)(?:-\D*(\d+))?/.exec(v)||[];return [+m[1]||0,+m[2]||0,+m[3]||0,m[4]===undefined?1e9:+m[4]]}
 function cmp(a,b){a=ver(a);b=ver(b);for(let i=0;i<4;i++)if(a[i]!=b[i])return a[i]-b[i];return 0}
-// GitHub lets browsers keep this answer for a minute; ask afresh so a new release shows at once.
-fetch("https://api.github.com/repos/vortecguy/glucocube/releases/latest",{cache:"no-store"}).then(r=>r.json()).then(j=>{
-  const tag=String(j.tag_name||"").replace(/^v/,""),l=$("latest")
-  const a=(j.assets||[]).find(a=>esp32?/^glucocube-nm-tv-.*-update\.bin$/.test(a.name):/^glucocube-\d.*\.bin\.gz$/.test(a.name))
-  if(!tag||!a)throw 0
+// The newest release, as published on the project site with the update files beside it (GitHub's
+// own downloads can't be fetched by a web page; GitHub Pages allows it). The query keeps caches out.
+let NEW=null
+fetch(B.feed+"latest.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(j=>{
+  const tag=String(j.version||""),f=j[B.chip],l=$("latest")
+  if(!tag||!f||!f.file)throw 0
   const d=cmp(tag,B.version)
   if(d==0){l.textContent="This device has the latest version, v"+tag+"."}
-  else if(d<0){l.textContent="This device runs v"+B.version+", newer than the latest release on GitHub (v"+tag+"). No update needed."}
-  else{l.textContent="A newer version is out: v"+tag+". Download: ";const k=document.createElement("a");k.href=a.browser_download_url;k.textContent=a.name;l.append(k)}
-}).catch(()=>{$("latest").textContent="Couldn't reach GitHub from this browser. Download the file above from the releases page."})
+  else if(d<0){l.textContent="This device runs v"+B.version+", newer than the latest release (v"+tag+"). No update needed."}
+  else{
+    NEW={tag,...f}
+    l.textContent="A newer version is out: v"+tag+". Install it with the button, or download it yourself: "
+    const k=document.createElement("a");k.href="https://github.com/vortecguy/glucocube/releases/download/v"+tag+"/"+f.file;k.textContent=f.file;l.append(k)
+    $("auto").textContent="Download and install v"+tag;$("auto").hidden=false}
+}).catch(()=>{$("latest").textContent="Couldn't check for a newer version: this browser may have no internet connection. Download the file above from GitHub."})
 // What a file is, from its first bytes: gzip; a complete ESP32 image (starts with blank flash);
 // an app image (0xE9), which is an ESP32 one when the app descriptor's magic sits at byte 32.
 function kind(b){
@@ -212,13 +218,44 @@ function problem(k){
   if(esp32&&k=="full")return"This is the complete image for the first install over USB. For an update here, use "+want+"."
   if(esp32?(k!="esp32"):(k!="gz"&&k!="esp8266"))return"This file is for the "+other+", not this device ("+B.board+"). Download "+want+" instead."
   return""}
-$("f").addEventListener("submit",async e=>{
-  e.preventDefault();const m=$("msg"),file=$("file").files[0];m.className=""
-  const p=problem(kind(new Uint8Array(await file.slice(0,64).arrayBuffer())))
-  if(p){m.className="bad";m.textContent=p;return}
-  const fd=new FormData();fd.append("firmware",file)
+// SHA-256 of the downloaded file, checked against the published one: the page is served over plain
+// http, where the browser's own crypto is not available.
+function sha256(d){
+  const K=[],H=[1779033703,3144134277,1013904242,2773480762,1359893119,2600822924,528734635,1541459225]
+  for(let n=2,c=0;c<64;n++){let p=1;for(let i=2;i*i<=n;i++)if(n%i==0){p=0;break}if(p)K[c++]=(Math.cbrt(n)%1)*4294967296|0}
+  const l=d.length,nb=((l+9+63)>>6)<<6,m=new Uint8Array(nb);m.set(d);m[l]=128
+  const v=new DataView(m.buffer);v.setUint32(nb-8,Math.floor(l/536870912));v.setUint32(nb-4,l*8>>>0)
+  const w=new Int32Array(64),R=(x,n)=>x>>>n|x<<32-n
+  for(let o=0;o<nb;o+=64){
+    for(let i=0;i<16;i++)w[i]=v.getInt32(o+i*4)
+    for(let i=16;i<64;i++){const a=w[i-15],b=w[i-2];w[i]=(R(a,7)^R(a,18)^a>>>3)+w[i-16]+(R(b,17)^R(b,19)^b>>>10)+w[i-7]|0}
+    let [a,b,c,e,f,g,h,k]=H,t
+    for(let i=0;i<64;i++){t=k+(R(f,6)^R(f,11)^R(f,25))+(f&g^~f&h)+K[i]+w[i]|0
+      const u=(R(a,2)^R(a,13)^R(a,22))+(a&b^a&c^b&c)|0;k=h;h=g;g=f;f=e+t|0;e=c;c=b;b=a;a=t+u|0}
+    ;[a,b,c,e,f,g,h,k].forEach((x,i)=>H[i]=H[i]+x|0)}
+  return H.map(x=>(x>>>0).toString(16).padStart(8,"0")).join("")}
+function say(t,bad){const m=$("msg");m.className=bad?"bad":"";m.textContent=t}
+function busy(on){$("auto").disabled=on;$("f").querySelector("button").disabled=on}
+async function upload(blob){
+  const p=problem(kind(new Uint8Array(await blob.slice(0,64).arrayBuffer())))
+  if(p){say(p,1);busy(false);return}
+  const fd=new FormData();fd.append("firmware",blob,blob.name||"firmware.bin")
   const x=new XMLHttpRequest();x.open("POST","/update")
-  x.upload.onprogress=p=>{m.textContent="Uploading "+Math.round(p.loaded*100/p.total)+"%"}
-  x.onload=()=>{if(x.status==200){m.textContent="Done. Restarting…"}else{m.className="bad";m.textContent="Update failed: "+x.responseText}}
-  x.onerror=()=>{m.className="bad";m.textContent="Upload interrupted."};x.send(fd)})
+  x.upload.onprogress=p=>say("Installing: uploading to the device "+Math.round(p.loaded*100/p.total)+"%")
+  x.onload=()=>{if(x.status==200){say("Done. Restarting… This page reloads in 30 seconds.");setTimeout(()=>location.reload(),30000)}else{say("Update failed: "+x.responseText,1);busy(false)}}
+  x.onerror=()=>{say("Upload interrupted.",1);busy(false)};x.send(fd)}
+$("f").addEventListener("submit",e=>{e.preventDefault();busy(true);say("");upload($("file").files[0])})
+$("auto").addEventListener("click",async()=>{
+  if(!NEW)return;busy(true)
+  try{
+    const r=await fetch(B.feed+NEW.file,{cache:"no-store"});if(!r.ok)throw"the download failed ("+r.status+")"
+    const rd=r.body.getReader(),parts=[];let got=0
+    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length
+      say("Downloading v"+NEW.tag+": "+Math.round(got*100/NEW.size)+"%")}
+    const d=new Uint8Array(got);let o=0;for(const p of parts){d.set(p,o);o+=p.length}
+    if(got!=NEW.size)throw"the download was incomplete"
+    say("Checking the download…");await new Promise(r=>setTimeout(r,20))
+    if(sha256(d)!=NEW.sha256)throw"the download didn't match its checksum"
+    const blob=new Blob([d]);blob.name=NEW.file;upload(blob)
+  }catch(e){say("Couldn't download the update: "+(typeof e=="string"?e:"no internet connection?")+". Nothing was changed; try again, or download the file yourself.",1);busy(false)}})
 </script></body></html>)HTML";

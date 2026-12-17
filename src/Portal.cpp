@@ -384,6 +384,12 @@ String wrongFile(const uint8_t* b, size_t n) {
 
 bool firstChunk = false;
 
+// Where the update page finds the newest release: latest.json and the update files, on the project
+// site (tools/make-release.sh puts them there).
+#ifndef GTV_FEED_URL
+#define GTV_FEED_URL "https://vortecguy.github.io/glucocube/firmware/"
+#endif
+
 void updateUpload() {
     if (!hotspot && settings.adminPassword.length() &&
         !server.authenticate("admin", settings.adminPassword.c_str())) {
@@ -474,6 +480,7 @@ void begin(bool setupHotspot, std::function<String()> statusJson) {
         JsonDocument b;
         b["board"] = GTV_BOARD_NAME;
         b["version"] = GLUCOCUBE_VERSION;
+        b["feed"] = GTV_FEED_URL;
 #if defined(ESP32)
         b["chip"] = "esp32";
 #else
