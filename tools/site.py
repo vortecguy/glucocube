@@ -2,8 +2,8 @@
 """Builds docs/index.html, the project page published with GitHub Pages.
 
 Every screen on the page is drawn by the firmware's own rendering code (run
-`make -C test/host preview` first). The page is a single file with the screens embedded,
-and it loads nothing from other sites.
+`make -C test/host preview` first). The screens are embedded in the page; the larger
+graphics from tools/doc_images.py sit beside it in docs/img. It loads nothing from other sites.
 
     make -C test/host preview && python3 tools/site.py
 """
@@ -17,6 +17,7 @@ BUILD = ROOT / "test" / "host" / "build"
 OUT = ROOT / "docs" / "index.html"
 REPO_URL = "https://github.com/vortecguy/glucocube"
 DEVICE_URL = "https://www.walmart.com/ip/seort/5366534943?selectedSellerId=101340848"
+NMTV_URL = "https://www.amazon.com/dp/B0FKBDXXM3"
 
 SCENARIOS = [
     ("steady", "Steady, in range", "112 mg/dL, flat", "01-steady"),
@@ -26,10 +27,14 @@ SCENARIOS = [
     ("low", "Below sensor range", "Dexcom reports LOW", "05-urgent-low-LOW"),
     ("mmol", "mmol/L units", "9.4 mmol/L, rising slowly", "06-mmol"),
     ("stale", "Reading is old", "23 min without a new reading: crossed out, NO NEW BG", "07-stale"),
-    ("gluroo-meal", "Gluroo: after a meal", "Rising, 49 g active carbs and 7.5 u on board, heading for 258", "20-gluroo-meal-rising"),
+    ("gluroo-meal", "Gluroo: after a meal", "60 g of pasta with only 8 u (covers 40 g): the blue bar is shorter than the pink, and BG is rising", "20-gluroo-meal-rising"),
+    ("covered", "Gluroo: bolus covered the meal", "60 g with 12 u at 5 g/u: both bars the same height", "34-scale-60g-meal"),
+    ("snack", "Gluroo: small snack", "6 g with 0.8 u: the scale stays at 10 g so a snack still shows", "33-scale-small-snack"),
     ("gluroo-correction", "Gluroo: correction working", "Coming down after a 2.8 u correction, heading for 102", "18-ns-correction"),
     ("gluroo-low", "Gluroo: forecast low", "Lots of insulin on board: the forecast runs below range", "21-gluroo-forecast-low"),
     ("gluroo-stale", "Gluroo: no new readings", "Crossed out, carbs and insulin grayed, gap hatched, no forecast", "23-gluroo-stale"),
+    ("large", "Large view (tap)", "The value, arrow and change, readable across the room", "08-large-view"),
+    ("onboard", "Carbs and IOB view (hold)", "Big value and arrow, with active carbs and IOB tiles", "29-large-onboard"),
     ("gone", "No data for an hour", "Too old to show: the value becomes ---", "24-gluroo-no-data-75min"),
     ("setup", "First start", "Setup hotspot instructions", "09-setup"),
     ("error", "Login problem", "Dexcom rejected the login", "10-error"),
@@ -51,6 +56,10 @@ def main():
     scenarios = [{"id": i, "name": n, "detail": d, "img": g} for i, n, d, g in SCENARIOS]
     html = (TEMPLATE.replace("__REPO_URL__", REPO_URL)
             .replace("__DEVICE_URL__", DEVICE_URL)
+            .replace("__NMTV_URL__", NMTV_URL)
+            .replace("__NMTV_IMG__", "img/nm-tv.png")
+            .replace("__GESTURES_IMG__", "img/touch-gestures.png")
+            .replace("__SCALE_IMG__", "img/graph-scale.png")
             .replace("__VERSION__", version())
             .replace("__IMAGES__", json.dumps(images))
             .replace("__SCENARIOS__", json.dumps(scenarios)))
@@ -63,8 +72,8 @@ TEMPLATE = r"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GlucoCube: Dexcom glucose on a Smart Weather Clock</title>
-<meta name="description" content="Open-source firmware that turns an $11 ESP8266 Smart Weather Clock into a glucose display for Dexcom Share, Nightscout or Gluroo.">
+<title>GlucoCube: glucose on a tiny desk display</title>
+<meta name="description" content="Open-source firmware that turns a 1.54-inch NM-TV touch display or an $11 Smart Weather Clock into a glucose display for Dexcom Share, Nightscout or Gluroo.">
 <style>
 :root {
   --bg: #eef2f3; --surface: #ffffff; --fg: #142026; --muted: #56656d; --line: #d3dde1;
@@ -149,6 +158,8 @@ code { font: .86em var(--font-mono); background: color-mix(in srgb, var(--line) 
 .specs { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: .94rem; }
 .specs dt { color: var(--muted); }
 .specs dd { margin: 0; }
+.figure { display: grid; gap: 14px; }
+.figure img { width: 100%; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
 footer { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 18px; }
 .disclaimer { font-size: .88rem; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -158,13 +169,15 @@ footer { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-to
 <main class="wrap">
   <header>
     <div class="eyebrow">GlucoCube · open-source firmware</div>
-    <h1>Glucose on an $11 desk clock</h1>
-    <p class="lede">GlucoCube turns the ESP8266 "Smart Weather Clock" into a glucose display: the current value in its range colour, the trend arrow, the change since the last reading, and a 3-hour graph. It reads Dexcom Share directly, with no server needed, or a Nightscout site such as Gluroo Global Connect, which adds boluses, carbs, insulin on board and a one-hour forecast.</p>
+    <h1>Glucose at a glance, right on your desk</h1>
+    <p class="lede">GlucoCube turns a 1.54-inch desk display, the ESP32 NM-TV-154 with its touch spot or the $11 ESP8266 "Smart Weather Clock", into a glucose display: the current value in its range colour, the trend arrow, the change since the last reading, and a 3-hour graph. It reads Dexcom Share directly, with no server needed, or a Nightscout site such as Gluroo Global Connect, which adds boluses, carbs, insulin on board and a one-hour forecast.</p>
     <div class="actions">
       <a class="btn primary" href="__REPO_URL__/releases/latest">Download v__VERSION__</a>
-      <a class="btn" href="__REPO_URL__/blob/main/docs/INSTALL-SMART-WEATHER-CLOCK.md">Install guide</a>
+      <a class="btn" href="__REPO_URL__/blob/main/docs/INSTALL-NM-TV.md">Install on the NM-TV</a>
+      <a class="btn" href="__REPO_URL__/blob/main/docs/INSTALL-SMART-WEATHER-CLOCK.md">Install on the clock</a>
+      <a class="btn" href="flyer.pdf">Flyer (PDF)</a>
       <a class="btn" href="__REPO_URL__">Source on GitHub</a>
-      <span class="tag">MIT license · tested on two units</span>
+      <span class="tag">MIT license</span>
     </div>
   </header>
 
@@ -191,21 +204,42 @@ footer { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-to
   <section class="features" aria-label="Features">
     <div class="card"><h3>Reads Dexcom Share directly</h3><p>Logs in with the sensor wearer's Dexcom account over an encrypted, certificate-checked connection, and picks up each new reading within about a minute. No server needed.</p></div>
     <div class="card"><h3>Nightscout and Gluroo</h3><p>Boluses and carbs on the graph, an active carbs | insulin on board pill with Gluroo's own IOB (the insulin duration is set in Gluroo, not on the clock), and where BG is heading: a dotted one-hour forecast and an estimate, from carbs being absorbed minus insulin acting. It is only as good as the logged carbs.</p></div>
+    <div class="card"><h3>Did the bolus cover it?</h3><p>Carbs rise from the bottom of the graph and boluses hang from the top on one scale in grams: units × carb ratio. A bolus that matches its meal is drawn exactly as tall; a short blue bar is an under-bolus. The scale follows the biggest entry on screen, never less than 10 g.</p></div>
+    <div class="card"><h3>Tap and hold (NM-TV)</h3><p>Tap the spot on top of the case for a large value readable across the room. Hold for 2 seconds for big active carbs and IOB tiles beside the value and arrow.</p></div>
     <div class="card"><h3>Never shows an old number as current</h3><p>After 15 minutes without a new reading the value is crossed out, the arrow hidden and NO NEW BG shown; after an hour it is not shown at all. Gluroo's re-posted old values are recognised and ignored.</p></div>
     <div class="card"><h3>Night dimming</h3><p>Set a daytime brightness and a dimmer night level with start and end times. Sliders change the screen as you drag them; no restart needed.</p></div>
     <div class="card"><h3>Set up from a phone</h3><p>The clock opens a setup hotspot with a settings page on first start, and again after 3 minutes without WiFi, so a new router is easy to fix.</p></div>
-    <div class="card"><h3>Updates from the browser</h3><p>Install new versions from the clock's own update page. Each clock answers at its own <code>glucocube-&lt;id&gt;.local</code> address.</p></div>
+    <div class="card"><h3>Updates over WiFi</h3><p>Install new versions from the display's own update page. Each one answers at its own <code>glucocube-&lt;id&gt;.local</code> address.</p></div>
     <div class="card"><h3>Stays on your network</h3><p>Passwords are stored only on the clock and are never shown back in the browser. The settings page can be password-protected, and a rejected Dexcom login stops retries so the account can't be locked.</p></div>
   </section>
 
+  <section class="figure" aria-label="Carbs and boluses on one scale">
+    <img src="__SCALE_IMG__" alt="A 6 g snack with 0.8 u on the 10 g minimum scale; a 60 g meal with a matching 12 u bolus drawn the same height, and a 15 g apple with only 1.5 u drawn half as tall">
+  </section>
+
+  <section class="figure" aria-labelledby="touchH">
+    <h2 id="touchH">Tap and hold on the NM-TV</h2>
+    <img src="__GESTURES_IMG__" alt="Tap switches between the large view and the normal view; holding for 2 seconds switches between the normal view and the carbs and IOB view">
+  </section>
+
   <section aria-labelledby="installH" style="display:grid;gap:16px">
-    <h2 id="installH">Install in three steps</h2>
+    <h2 id="installH">Install on the NM-TV-154</h2>
+    <ol class="steps">
+      <li><h3>Plug in</h3><p>A USB-C data cable from the NM-TV to a computer with Chrome or Edge.</p></li>
+      <li><h3>Flash from the browser</h3><p>In Espressif's <a href="https://espressif.github.io/esptool-js/">browser flasher</a> at 115200 baud: Erase Flash, then <code>glucocube-nm-tv-__VERSION__.bin</code> at address <code>0x0</code>.</p></li>
+      <li><h3>Set it up</h3><p>Join the <b>GlucoCube-Setup</b> WiFi on your phone, enter your WiFi and your Dexcom Share or Nightscout/Gluroo details, and save. Later versions install over WiFi.</p></li>
+    </ol>
+    <p class="hint">The <a href="__REPO_URL__/blob/main/docs/INSTALL-NM-TV.md">NM-TV install guide</a> has every step, with an esptool command line as well.</p>
+  </section>
+
+  <section aria-labelledby="installClockH" style="display:grid;gap:16px">
+    <h2 id="installClockH">Install on the Smart Weather Clock</h2>
     <ol class="steps">
       <li><h3>Check the clock</h3><p>Open <code>http://&lt;clock's address&gt;/update</code>. The stock firmware shows an ElegantOTA page with an ESP8266 badge.</p></li>
       <li><h3>Upload GlucoCube</h3><p>Pick <code>glucocube-__VERSION__.bin.gz</code> from the <a href="__REPO_URL__/releases/latest">latest release</a>. It installs in about 15 seconds.</p></li>
       <li><h3>Set it up</h3><p>Join the <b>GlucoCube-Setup</b> WiFi on your phone, enter your WiFi and either your Dexcom Share login or your Nightscout/Gluroo URL and token, and save.</p></li>
     </ol>
-    <p class="hint">The <a href="__REPO_URL__/blob/main/docs/INSTALL-SMART-WEATHER-CLOCK.md">install guide</a> has screenshots of every step. The stock firmware can't be restored unless you back it up over serial first.</p>
+    <p class="hint">The <a href="__REPO_URL__/blob/main/docs/INSTALL-SMART-WEATHER-CLOCK.md">clock install guide</a> has screenshots of every step. The stock firmware can't be restored unless you back it up over serial first.</p>
   </section>
 
   <section class="sheet" aria-labelledby="sheetH">
@@ -213,9 +247,26 @@ footer { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-to
     <div class="grid" id="grid"></div>
   </section>
 
+  <section class="hardware" aria-labelledby="hwTvH">
+    <div style="display:grid;gap:12px">
+      <h2 id="hwTvH">The NM-TV-154</h2>
+      <p>Sold as a "Bit Coin Miner NM-TV": a small white desk display with an ESP32 and a touch spot on top. It ships with NMMiner firmware, which GlucoCube replaces over USB.</p>
+      <img src="__NMTV_IMG__" alt="The NM-TV-154 running GlucoCube: touch spot on top of the case, LEDs above and below the screen" style="width:100%;max-width:460px">
+      <div class="actions"><a class="btn" href="__NMTV_URL__" target="_blank" rel="noopener">Buy on Amazon</a><span class="tag">amazon.com/dp/B0FKBDXXM3</span></div>
+    </div>
+    <dl class="specs card">
+      <dt>Chip</dt><dd>ESP32-D0WD-V3, 4 MB flash</dd>
+      <dt>Screen</dt><dd>1.54" 240 × 240 IPS, ST7789</dd>
+      <dt>Touch</dt><dd>Capacitive spot on top: tap and hold</dd>
+      <dt>USB</dt><dd>USB-C with a CH340 serial chip</dd>
+      <dt>LEDs</dt><dd>Above and below the screen; always on</dd>
+      <dt>Updates</dt><dd>First over USB, then over WiFi</dd>
+    </dl>
+  </section>
+
   <section class="hardware" aria-labelledby="hwH">
     <div style="display:grid;gap:12px">
-      <h2 id="hwH">The clock</h2>
+      <h2 id="hwH">The Smart Weather Clock</h2>
       <p>The "Smart Weather Clock", also sold as "Mini Clock", is an unbranded desk cube that normally shows the time, weather and GIFs. GlucoCube was tested on two TAPDRA "Mini Clock" units from Walmart, about $11 each.</p>
       <div class="actions"><a class="btn" href="__DEVICE_URL__" target="_blank" rel="noopener">The unit we tested on</a></div>
       <p class="hint">Clones sold under other names can use different chips or wiring. Check the stock update page before you flash, as the install guide shows.</p>
@@ -230,7 +281,7 @@ footer { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-to
   </section>
 
   <footer>
-    <p class="disclaimer"><b>Not a medical device.</b> GlucoCube is a hobby project, not approved or cleared by any regulator, and not affiliated with Dexcom, Gluroo, Nightscout or the clock's maker. It can show old, delayed or missing data, and its forecast and estimate miss anything not logged. Never use it for treatment decisions or as your only alert; keep using your CGM app and its alarms.</p>
+    <p class="disclaimer"><b>Not a medical device.</b> GlucoCube is a hobby project, not approved or cleared by any regulator, and not affiliated with Dexcom, Gluroo, Nightscout, NMMiner or the hardware makers. It can show old, delayed or missing data, and its forecast and estimate miss anything not logged. Never use it for treatment decisions or as your only alert; keep using your CGM app and its alarms.</p>
     <p class="disclaimer">On the real panel, colours are brighter than in photos: phone cameras often turn the red into orange and the dark green band into bright green.</p>
     <div class="actions"><a href="__REPO_URL__">GitHub</a><a href="__REPO_URL__/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a><span class="tag">v__VERSION__</span></div>
   </footer>

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GlucoCube: glucose at a glance on a tiny desk screen</title>
+<meta name="description" content="Open-source firmware that turns a 1.54-inch NM-TV touch display or a Smart Weather Clock into a desk glucose display for Dexcom Share, Nightscout or Gluroo.">
+<style>
+  @page { size: letter; margin: 0; }
+  :root {
+    --ink: #14202a; --muted: #52616b; --line: #d5dee3; --paper: #ffffff; --wash: #f1f6f4;
+    --green: #2f9e6e; --pink: #d9508c; --blue: #3f86c4; --orange: #e0832e;
+    --display: ui-rounded, "SF Pro Rounded", -apple-system, "Segoe UI", system-ui, sans-serif;
+    --body: -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #e6ecea; }
+  body { font-family: var(--body); color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 8.5in; height: 11in; margin: 0 auto; background: var(--paper); padding: 0.4in 0.55in 0.3in;
+          display: grid; align-content: start; gap: 0.12in; overflow: hidden; }
+  @media screen { .page { box-shadow: 0 10px 40px rgba(0,0,0,.15); } }
+  h1, h2, h3 { font-family: var(--display); margin: 0; letter-spacing: -0.01em; }
+  p { margin: 0; }
+
+  header { display: grid; gap: 6px; }
+  .eyebrow { font: 700 11px/1 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--green); }
+  h1 { font-size: 40px; line-height: 1.02; }
+  h1 span { color: var(--green); }
+  .lede { font-size: 14.5px; line-height: 1.45; color: var(--muted); max-width: 6.8in; }
+
+  .hero { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 30px; padding: 2px 0; }
+  .views { display: grid; gap: 8px; max-width: 3.4in; }
+  .view { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+  .view img { width: 0.8in; height: 0.8in; image-rendering: pixelated; border-radius: 4px; background: #000; display: block; }
+  .view b { color: var(--ink); font-size: 12.5px; display: block; }
+  .caption { font-size: 11px; color: var(--muted); text-align: center; margin-top: -4px; }
+
+  /* The NM-TV-154: white case, LEDs above and below the screen, touch spot on top. */
+  .nmtv { position: relative; display: inline-grid; justify-items: center; padding-top: var(--top); --w: 2.25in; --top: 11px; }
+  .nmtv .lid { position: absolute; top: 0; left: 6%; right: 6%; height: var(--top); border-radius: 10px 10px 0 0; background: linear-gradient(180deg, #e9edef, #d4dade); }
+  .nmtv .touch { position: absolute; top: 3px; left: 50%; transform: translateX(-50%); width: 20%; height: 7px; border-radius: 99px; background: #b9c3c9; box-shadow: inset 0 1px 2px rgba(0,0,0,.25); }
+  .nmtv .body { width: var(--w); padding: calc(var(--w) * .085) calc(var(--w) * .1) calc(var(--w) * .11);
+                background: linear-gradient(165deg, #ffffff, #eef2f4 60%, #dfe5e8); border-radius: calc(var(--w) * .07);
+                box-shadow: 0 16px 30px rgba(10,20,25,.22), inset 0 1px 0 #fff, inset 0 -3px 6px rgba(0,0,0,.06);
+                display: grid; justify-items: center; gap: calc(var(--w) * .035); }
+  .nmtv .leds { display: flex; gap: calc(var(--w) * .05); }
+  .nmtv .leds i { width: 8px; height: 8px; border-radius: 50%; background: #fffbe8; box-shadow: 0 0 6px 2px rgba(255,230,140,.8); }
+  .nmtv .leds i.y { background: #ffe066; box-shadow: 0 0 6px 2px rgba(255,200,40,.85); }
+  .nmtv .bezel { background: #0b0d0f; padding: calc(var(--w) * .035); border-radius: calc(var(--w) * .03); }
+  .nmtv .bezel img { display: block; width: calc(var(--w) * .73); height: calc(var(--w) * .73); image-rendering: pixelated; }
+
+  .features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px 11px; display: grid; gap: 6px; align-content: start; }
+  .card h3 { font-size: 14.5px; display: flex; align-items: center; gap: 7px; }
+  .card h3 i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+  .card p { font-size: 11.2px; line-height: 1.42; color: var(--muted); }
+
+  .flow { background: var(--wash); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; }
+  .flow h2 { font-size: 15px; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .step { position: relative; text-align: center; font-size: 11px; line-height: 1.25; padding: 6px; background: #fff;
+          border: 1px solid var(--line); border-radius: 10px; margin: 0 14px; display: grid; gap: 2px; align-content: center; }
+  .step b { font-size: 12.5px; }
+  .step span { color: var(--muted); }
+  .step:not(:last-child)::after { content: "→"; position: absolute; right: -21px; top: 50%; transform: translateY(-50%); font: 700 16px var(--body); color: var(--green); }
+  .step.me { border-color: var(--green); background: #eaf7f0; }
+
+  .bottom { display: grid; grid-template-columns: 1.05fr 1fr; gap: 16px; }
+  .bottom h2 { font-size: 15px; margin-bottom: 6px; }
+  .need ul { margin: 0; padding-left: 18px; font-size: 11.5px; line-height: 1.45; }
+  .need li span { color: var(--muted); }
+  .need a { color: var(--green); text-decoration: none; font-weight: 600; }
+  .touch table { border-collapse: collapse; width: 100%; font-size: 11.8px; }
+  .touch td { padding: 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .touch td:first-child { font-weight: 600; padding-right: 10px; white-space: nowrap; }
+  .touch td:last-child { color: var(--muted); }
+
+  .safety { border: 1.5px solid var(--orange); background: #fff7ef; border-radius: 12px; padding: 10px 14px; font-size: 11.5px; line-height: 1.45; }
+  .safety b { color: #a85211; }
+
+  footer { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--line); padding-top: 10px; font-size: 12px; color: var(--muted); }
+  footer b { color: var(--ink); font-size: 14px; }
+</style>
+</head>
+<body>
+<main class="page">
+  <header>
+    <div class="eyebrow">Free · open source · for Dexcom and Gluroo families</div>
+    <h1>Glucose at a glance, <span>right on your desk.</span></h1>
+    <p class="lede">GlucoCube turns a 1.54-inch desk display into a glucose monitor: the value in its range colour, the trend arrow, active carbs and insulin on board, and a 3-hour graph that shows whether each bolus covered its meal. From Dexcom Share, Nightscout or Gluroo.</p>
+  </header>
+
+  <div class="hero">
+    <div class="nmtv"><div class="lid"></div><div class="touch"></div>
+      <div class="body"><div class="leds"><i></i><i></i></div>
+        <div class="bezel"><img src="screens/20-gluroo-meal.png" alt="191 mg/dL rising, 49 g active carbs and 7.5 u on board, a 3-hour graph with carb and bolus bars and a forecast"></div>
+        <div class="leds"><i></i><i class="y"></i><i class="y"></i></div></div></div>
+    <div class="views">
+      <div class="view"><img src="screens/08-large-view.png" alt="Large view: 169 and a trend arrow"><div><b>Tap: large view</b>Readable across the room</div></div>
+      <div class="view"><img src="screens/29-large-onboard.png" alt="Carbs and IOB view: 191, 49 g active carbs, 7.5 u IOB"><div><b>Hold: carbs and IOB</b>Big value, arrow, active carbs and insulin on board</div></div>
+      <div class="view"><img src="screens/34-scale-60g-meal.png" alt="A 60 g meal and a matching 12 u bolus drawn the same height"><div><b>Bolus vs carbs</b>Same height bars: covered. A shorter blue bar: under-bolused</div></div>
+    </div>
+  </div>
+  <div class="caption">NM-TV-154 illustration: get one at <b style="color:var(--green)">amazon.com/dp/B0FKBDXXM3</b>. Every screen is drawn by the firmware itself, with made-up data.</div>
+
+  <section class="features">
+    <div class="card"><h3><i style="background:var(--green)"></i>At a glance</h3>
+      <p>Latest BG in green, yellow or red with the trend arrow and change, the time, and how old the reading is.</p></div>
+    <div class="card"><h3><i style="background:var(--pink)"></i>Did it cover?</h3>
+      <p>Carbs and boluses share one scale (units × carb ratio), so a matched bolus is drawn as tall as its meal.</p></div>
+    <div class="card"><h3><i style="background:var(--orange)"></i>Never stale</h3>
+      <p>Old data can't pass as new: the age turns orange, then "NO NEW BG", then the number hides.</p></div>
+    <div class="card"><h3><i style="background:var(--blue)"></i>Heading for</h3>
+      <p>With Gluroo: its own IOB, an estimate of where BG ends up, and a one-hour forecast.</p></div>
+  </section>
+
+  <section class="flow">
+    <h2>How it works</h2>
+    <div class="steps">
+      <div class="step"><b>CGM &amp; pump</b><span>readings, doses, carbs</span></div>
+      <div class="step"><b>Dexcom Share</b><span>or Gluroo / Nightscout</span></div>
+      <div class="step"><b>Your WiFi</b><span>a new reading within a minute</span></div>
+      <div class="step me"><b>GlucoCube</b><span>on the desk or bedside</span></div>
+    </div>
+  </section>
+
+  <section class="bottom">
+    <div class="need">
+      <h2>What you need</h2>
+      <ul>
+        <li><b>NM-TV-154</b> 1.54" ESP32 touch display <span>(sold as a "Bit Coin Miner NM-TV": <a href="https://www.amazon.com/dp/B0FKBDXXM3">amazon.com/dp/B0FKBDXXM3</a>)</span></li>
+        <li><span>or a</span> <b>"Smart Weather Clock"</b> ESP8266 cube <span>(about $11)</span></li>
+                <li><b>Dexcom Share</b> login, <span>or</span> <b>Gluroo</b> Global Connect / <b>Nightscout</b> <span>(URL + token)</span></li>
+        <li>2.4 GHz WiFi, a USB power supply, <span>and for the NM-TV a USB-C data cable and Chrome or Edge, once</span></li>
+      </ul>
+    </div>
+    <div class="touch">
+      <h2>One touch away (NM-TV)</h2>
+      <table>
+        <tr><td>Tap the top</td><td>Large number ↔ normal view</td></tr>
+        <tr><td>Hold 2 seconds</td><td>Big active carbs and IOB ↔ normal view</td></tr>
+        <tr><td>Any phone browser</td><td>Settings, brightness, night dimming</td></tr>
+        <tr><td>New version</td><td>Updates over WiFi, no cable</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <div class="safety"><b>Not a medical device.</b> GlucoCube is a hobby project, not approved by any regulator and not affiliated with Dexcom, Gluroo, Nightscout or the hardware makers. Data can be late or missing, it has no alarms, and its carb, insulin and forecast figures are simple models that miss anything not logged. Never dose from it, and keep your CGM and pump alerts on.</div>
+
+  <footer><span><b>vortecguy.github.io/glucocube</b></span><span>github.com/vortecguy/glucocube · install guides · MIT license</span></footer>
+</main>
+</body>
+</html>
