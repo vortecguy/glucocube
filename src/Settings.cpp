@@ -189,3 +189,10 @@ void Settings::clear() {
     *this = Settings();
     panel = boardPanel();
 }
+
+// Formats the whole settings area, so nothing deleted (passwords, tokens) can be read back from the
+// flash. Only just before a restart: the file system is unusable until then.
+void Settings::eraseAll() {
+    LittleFS.end();
+    LittleFS.format();
+}

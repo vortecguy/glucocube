@@ -35,6 +35,7 @@ WebServerT server(80);
 DNSServer dns;
 bool hotspot = false;
 bool restart = false;
+bool erase = false;            // erase every setting before the restart
 uint32_t restartAt = 0;
 bool updateOk = false;
 bool uploadAccepted = false;   // decided when an upload starts, so a refusal never drops part of one
@@ -304,6 +305,19 @@ void brightness() {
     if (server.arg("save") == "1") settings.save();
     if (brightnessHook) brightnessHook(-1);
     server.send(200, "text/plain", "saved");
+}
+
+// POST /api/reset?confirm=erase -> forget every setting (WiFi, passwords, tokens) and restart in setup mode.
+void factoryReset() {
+    if (!allowed()) return;
+    if (server.arg("confirm") != "erase") {
+        server.send(400, "text/plain", "Add confirm=erase.");
+        return;
+    }
+    server.send(200, "text/plain", "erased");
+    erase = true;
+    restart = true;
+    restartAt = millis() + 1500;
 }
 
 void scan() {
@@ -603,6 +617,7 @@ void begin(bool setupHotspot, std::function<String()> statusJson) {
     server.on("/update", HTTP_POST, updateDone, updateUpload);
     server.on("/api/settings", HTTP_GET, sendSettings);
     server.on("/api/save", HTTP_POST, save);
+    server.on("/api/reset", HTTP_POST, factoryReset);
     server.on("/api/scan", HTTP_GET, scan);
     server.on("/api/brightness", HTTP_POST, brightness);
     server.on("/api/panel", HTTP_GET, panel);
@@ -638,5 +653,6 @@ void setBrightnessHook(std::function<void(int)> hook) { brightnessHook = hook; }
 
 bool restartRequested() { return restart && (int32_t)(millis() - restartAt) >= 0; }
 bool restartPending() { return restart; }
+bool eraseRequested() { return erase; }
 
 }  // namespace portal

@@ -45,6 +45,7 @@ These change the device, so they only answer a `POST` (for example `curl -X POST
 | `/api/panel` | `GET` shows the panel wiring in use. `POST` with `mode=`, `hz=`, `cs=`, `dc=`, `rst=`, `rot=` or `inv=` to try other settings live; a numbered test pattern shows which worked. Add `save=1` to keep it. Only safe GPIOs are accepted. |
 | `POST /api/brightness?preview=40` | Shows a brightness for 15 seconds without saving it. |
 | `POST /api/inputs?ms=10000` | Samples GPIO 4, 12, 16 and A0 for up to 15 seconds and reports changes. This is for finding a button on a different clone; on the tested units nothing is connected. |
+| `POST /api/reset?confirm=erase` | Erases all settings (formats the settings area) and restarts in setup mode. The settings page has a button for it. |
 
 ---
 

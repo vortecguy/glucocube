@@ -571,6 +571,7 @@ void loop() {
 #endif
     if (portal::restartRequested()) {
         delay(200);
+        if (portal::eraseRequested()) Settings::eraseAll();
         ESP.restart();
     }
 

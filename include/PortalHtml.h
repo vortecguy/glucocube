@@ -92,6 +92,10 @@ a{color:var(--accent)}
 <label>New password<input id="adminpw" name="adminpw" type="password" autocomplete="new-password" minlength="8" maxlength="64"><small id="adminHint"></small></label>
 <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" name="adminclear" value="1" style="width:auto">Remove the settings password</label>
 </section>
+<section><h2>Erase all settings</h2>
+<p>Forgets everything on this GlucoCube (WiFi, logins, tokens, passwords and display settings) and restarts it in setup mode, as new. Do this before you give it to someone else.</p>
+<button type="button" id="erase" style="background:#b3261e">Erase all settings</button>
+</section>
 <button type="submit">Save and restart</button><p id="msg" role="status"></p>
 </form>
 <p><a href="/update">Update firmware</a></p>
@@ -135,6 +139,11 @@ for(const [id,out] of [["bright","brightOut"],["nbright","nbrightOut"]]){
   $(id).addEventListener("input",()=>{$(out).textContent=$(id).value+"%";send("preview="+$(id).value)})
   $(id).addEventListener("change",storeBrightness)}
 for(const id of ["ndim","nstart","nend"]) $(id).addEventListener("change",storeBrightness)
+$("erase").addEventListener("click",async()=>{
+  if(!confirm("Erase every setting on this GlucoCube and restart it in setup mode?"))return
+  const r=await fetch("/api/reset?confirm=erase",{method:"POST"}).catch(()=>null)
+  $("msg").className=r&&r.ok?"":"err"
+  $("msg").textContent=r&&r.ok?"Erased. GlucoCube restarts in setup mode: join the GlucoCube-Setup WiFi to set it up again.":"Couldn't erase the settings."})
 $("rot").addEventListener("change",async()=>{
   const r=await fetch("/api/panel?rot="+$("rot").value+"&label=UP&hold=3000&save=1",{method:"POST"}).catch(()=>null)
   $("msg").className=r&&r.ok?"":"err";$("msg").textContent=r&&r.ok?"Rotation saved.":"Couldn't change the rotation."})

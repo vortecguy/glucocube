@@ -18,6 +18,7 @@ void startHotspot();
 void stopHotspot();
 void loop();
 bool restartRequested();
-bool restartPending();  // settings were saved and a restart is coming
+bool restartPending();
+bool eraseRequested();   // with restartRequested(): erase all settings first  // settings were saved and a restart is coming
 
 }  // namespace portal

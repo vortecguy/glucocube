@@ -65,6 +65,7 @@ struct Settings {
     void load();
     void save() const;
     void clear();
+    static void eraseAll();  // format the settings area; restart straight after
 };
 
 extern Settings settings;
