@@ -36,6 +36,7 @@ struct Diag {
     uint32_t maxBlockBefore = 0;
     uint32_t tlsBuffer = 0;   // receive buffer used (0 = plain http)
     uint32_t heapDuring = 0;  // free heap with the connection open
+    bool lowMemory = false;   // skipped: a TLS connection would not have fit (tried again later)
 };
 const Diag& lastDiag();
 

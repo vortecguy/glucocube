@@ -10,11 +10,14 @@
 #else
 #include <ESP8266HTTPClient.h>
 #include <Hash.h>
+#include <StackThunk.h>
 #include <WiFiClientSecureBearSSL.h>
 #endif
 
+#include "CrashLog.h"
 #include "NightscoutParse.h"
 #include "RootCAs.h"
+#include "TlsRoom.h"
 
 namespace nightscout {
 namespace {
@@ -72,6 +75,7 @@ struct Request {
 Result open(const Settings& s, const char* step, const String& path, Request& req) {
     diag = Diag();
     diag.step = step;
+    crashlog::setActivity(step);
     const String token = tokenParam(s);
     const bool bearer = tokenIsNocturne(token.c_str());
     String url = baseUrl(s) + path;
@@ -104,11 +108,16 @@ Result open(const Settings& s, const char* step, const String& path, Request& re
         req.secure.setTrustAnchors(req.anchors);
         // Gluroo's servers (AWS) send records of up to 16 KB and do not shorten them on request (no MFLN),
         // so they need the full receive buffer; a 6 KB one fails with BR_ERR_TOO_LARGE. Smaller servers
-        // get by with 6 KB. Use the full one whenever a block that big is free; if the rest of TLS then
-        // does not fit, the connection fails cleanly and is retried.
+        // get by with 6 KB. Use the full one whenever everything else TLS needs still fits beside it;
+        // when not even the small one fits, skip this fetch rather than let BearSSL abort.
         const uint32_t full = 16384 + 325, small = 6144 + 325;
-        diag.tlsBuffer = diag.maxBlockBefore > full + 256 ? full : small;
+        diag.tlsBuffer = tlsroom::fits(full, 512) ? full : tlsroom::fits(small, 512) ? small : 0;
+        if (diag.tlsBuffer == 0) {
+            diag.lowMemory = true;
+            return Result::NetworkError;
+        }
         req.secure.setBufferSizes(diag.tlsBuffer, 512);
+        stack_thunk_repaint();  // so a crash report shows this connection's frames, not an older one's
         req.secure.setTimeout(15);
 #endif
     }

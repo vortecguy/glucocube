@@ -15,9 +15,11 @@
 #else
 #include <ESP8266WiFi.h>
 #include <ESP8266mDNS.h>
+#include <StackThunk.h>
 #endif
 
 #include "AutoUpdate.h"
+#include "CrashLog.h"
 #include "Hotspot.h"
 #include "Board.h"
 #include "DexcomClient.h"
@@ -190,6 +192,7 @@ String statusJson() {
         nd["maxBlockBefore"] = n.maxBlockBefore;
         nd["tlsBuffer"] = n.tlsBuffer;
         nd["heapDuring"] = n.heapDuring;
+        if (n.lowMemory) nd["lowMemory"] = true;
         doc["treatments"] = treatments.size();
         doc["basals"] = basals.size();
         doc["repostsDropped"] = repostsDropped;
@@ -217,6 +220,7 @@ String statusJson() {
     doc["resetReason"] = ESP.getResetReason();
     doc["resetInfo"] = ESP.getResetInfo();
 #endif
+    crashlog::report(doc["lastCrash"].to<JsonObject>());
     const dexcom::Diag& d = dexcom::lastDiag();
     JsonObject dx = doc["dexcomLast"].to<JsonObject>();
     dx["step"] = d.step;
@@ -285,6 +289,12 @@ uint32_t msUntilNextReading() {
     return (uint32_t)((wait < MAX_WAIT ? wait : MAX_WAIT) * 1000);
 }
 
+// Answers at <device name>.local.
+void startMdns() {
+    MDNS.begin(deviceName().c_str());
+    MDNS.addService("http", "tcp", 80);
+}
+
 void fetchIfDue() {
     if (credentialsRejected || !settings.hasSource()) return;
     if ((int32_t)(millis() - nextFetchMs) < 0) return;
@@ -293,9 +303,19 @@ void fetchIfDue() {
     const size_t before = readings.size();
     const int64_t latestBefore = readings.empty() ? 0 : readings.latest().epoch;
     display::releaseBuffer();  // gives TLS room for the full 16 KB receive buffer
+#if !defined(ESP32)
+    // The ESP8266's mDNS responder reads every .local packet on the network the moment it arrives,
+    // allocating as it goes, and the core aborts when an allocation there fails. During a TLS fetch the
+    // heap is nearly all taken, so it is closed for the few seconds of the fetch (found by the crash
+    // log: operator new(544) in MDNSResponder::_readRRAnswer). The IP address keeps working meanwhile.
+    MDNS.close();
+#endif
     const dexcom::Result r = settings.source == DataSource::Nightscout ? fetchNightscout(full)
                              : full ? dexcom::fetch(settings, 180, 40, readings)
                                     : dexcom::fetch(settings, 15, 3, readings);
+#if !defined(ESP32)
+    startMdns();
+#endif
     dirty = true;  // redraw (and take the drawing buffer back)
     lastResult = r;
     haveResult = true;
@@ -431,8 +451,7 @@ bool watchWifi() {
 void onConnected() {
     portal::stopHotspot();  // in case the fallback hotspot was opened while WiFi was down
     ipText = String("http://") + WiFi.localIP().toString();
-    MDNS.begin(deviceName().c_str());
-    MDNS.addService("http", "tcp", 80);
+    startMdns();
     portal::begin(false, statusJson);
 #if defined(ESP32)
     configTzTime(settings.timezone.c_str(), "pool.ntp.org", "time.nist.gov");
@@ -550,6 +569,11 @@ void poll() {
 
 void setup() {
     Serial.begin(115200);
+#if !defined(ESP32)
+    // BearSSL's own 6 KB stack, taken now while the heap is in one piece and kept: otherwise every
+    // fetch takes and frees it, which splits the heap, and the core aborts when it can't get it.
+    stack_thunk_add_ref();
+#endif
     WiFi.persistent(false);  // the ESP32 would keep its own copy of the WiFi password in flash
     settings.load();
     display::begin(settings.panel);
@@ -583,7 +607,9 @@ void setup() {
 }
 
 void loop() {
+    crashlog::setActivity("web");
     portal::loop();
+    crashlog::setActivity("loop");
 #if defined(GTV_TOUCH_PIN)
     touch::poll();
 #endif
@@ -650,6 +676,7 @@ void loop() {
     }
     if (dirty) {
         dirty = false;
+        crashlog::setActivity("render");
         display::show(screen);
     }
     delay(5);

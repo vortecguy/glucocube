@@ -7,11 +7,14 @@
 #include <WiFiClientSecure.h>
 #else
 #include <ESP8266HTTPClient.h>
+#include <StackThunk.h>
 #include <WiFiClientSecureBearSSL.h>
 #endif
 
+#include "CrashLog.h"
 #include "DexcomParse.h"
 #include "RootCAs.h"
+#include "TlsRoom.h"
 
 namespace dexcom {
 namespace {
@@ -35,6 +38,7 @@ Response post(const Settings& s, const char* step, const String& path, const Str
     Response res;
     diag = Diag();
     diag.step = step;
+    crashlog::setActivity(step);
     const String url = String(F("https://")) + host(s.region) + F("/ShareWebServices/Services/") + path;
 #if defined(ESP32)
     WiFiClientSecure client;
@@ -56,8 +60,11 @@ Response post(const Settings& s, const char* step, const String& path, const Str
     diag.heapBefore = ESP.getFreeHeap();
     diag.maxBlockBefore = ESP.getMaxFreeBlockSize();
     const bool roomy = diag.maxBlockBefore > full + 2048 && diag.heapBefore > full + 14000;
-    diag.tlsBuffer = roomy ? full : small;
+    // As for Nightscout: never start a connection BearSSL would abort for lack of memory.
+    diag.tlsBuffer = roomy && tlsroom::fits(full, 1024) ? full : tlsroom::fits(small, 1024) ? small : 0;
+    if (diag.tlsBuffer == 0) return res;  // status 0: a network error, tried again later
     client.setBufferSizes(diag.tlsBuffer, 1024);
+    stack_thunk_repaint();  // so a crash report shows this connection's frames, not an older one's
     client.setTimeout(15);
 #endif
     HTTPClient http;
