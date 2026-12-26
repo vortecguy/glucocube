@@ -108,9 +108,9 @@ async function load(){
     $("ndim").checked=!!s.ndim
     $("updsec").hidden=!s.autoupdOk
     $("nbrightOut").textContent=$("nbright").value+"%"
-    $("wifipwHint").textContent=s.hasWifiPassword?keepHint:""
-    $("dexpwHint").textContent=s.hasDexcomPassword?keepHint:""
-    $("nstokenHint").textContent=s.hasNsToken?keepHint:""
+    $("wifipwHint").textContent=s.hasWifiPassword?keepHint+" Choosing another network forgets it.":""
+    $("dexpwHint").textContent=s.hasDexcomPassword?keepHint+" Changing the username forgets it.":""
+    $("nstokenHint").textContent=s.hasNsToken?keepHint+" Changing the URL forgets it.":""
     srcChanged()
     $("adminHint").textContent=s.hasAdminPassword?"A password is set. Leave empty to keep it.":"No password set."
     $("brightOut").textContent=$("bright").value+"%"

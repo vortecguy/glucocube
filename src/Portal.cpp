@@ -193,14 +193,29 @@ void save() {
         server.send(400, "text/plain", "Enter the WiFi network name.");
         return;
     }
-    if (server.arg("wifipw").length()) s.wifiPassword = server.arg("wifipw");
+    // A saved WiFi password is only ever tried on the network it was entered for.
+    if (server.arg("wifipw").length()) {
+        if (server.arg("wifipw").length() > webguard::WIFI_PASSWORD_MAX) {
+            server.send(400, "text/plain", "The WiFi password is too long (64 characters at most).");
+            return;
+        }
+        s.wifiPassword = server.arg("wifipw");
+    } else if (s.wifiSsid != settings.wifiSsid) {
+        s.wifiPassword = "";
+    }
     s.dexcomUsername = server.arg("dexuser");
     s.dexcomUsername.trim();
-    if (server.arg("dexpw").length()) s.dexcomPassword = server.arg("dexpw");
+    if (server.arg("dexpw").length()) {
+        s.dexcomPassword = server.arg("dexpw");
+    } else if (s.dexcomUsername != settings.dexcomUsername) {
+        s.dexcomPassword = "";  // a saved password is only ever sent with the account it was entered for
+    }
     s.region = intArg("region", 0) == 1 ? DexcomRegion::OutsideUS : DexcomRegion::US;
     s.source = intArg("src", 0) == 1 ? DataSource::Nightscout : DataSource::Dexcom;
     s.nsUrl = server.arg("nsurl");
     s.nsUrl.trim();
+    // Likewise a token is only ever sent to the site it was entered for.
+    if (s.nsUrl != settings.nsUrl && server.arg("nstoken").length() == 0) s.nsToken = "";
     if (server.arg("nstoken").length()) {
         String token = server.arg("nstoken");
         token.trim();
