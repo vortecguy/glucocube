@@ -145,6 +145,15 @@ static void testNightWindow() {
     CHECK(parseClockMinutes("", -1) == -1);
     CHECK(parseClockMinutes("abc", -1) == -1);
     CHECK(parseClockMinutes("10:00x", -1) == -1);
+    // next-reading checks: on time, then backing off while the reading is late
+    CHECK(readingCheckSeconds(200) == 200);
+    CHECK(readingCheckSeconds(1000) == 360);
+    CHECK(readingCheckSeconds(0) == 30);
+    CHECK(readingCheckSeconds(-59) == 30);
+    CHECK(readingCheckSeconds(-60) == 60);
+    CHECK(readingCheckSeconds(-179) == 60);
+    CHECK(readingCheckSeconds(-180) == 120);
+    CHECK(readingCheckSeconds(-3600) == 120);
 }
 
 static void testNightscout() {

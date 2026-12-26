@@ -283,10 +283,7 @@ void startWifi() {
 uint32_t msUntilNextReading() {
     if (readings.empty() || !clockSet()) return RETRY_MS;
     const int64_t due = readings.latest().epoch + READING_INTERVAL + READING_DELAY;
-    const int64_t wait = due - utcNow();
-    if (wait <= 0) return 30 * 1000UL;        // overdue: check every 30 s
-    constexpr int64_t MAX_WAIT = 6 * 60;      // never longer than this without checking
-    return (uint32_t)((wait < MAX_WAIT ? wait : MAX_WAIT) * 1000);
+    return (uint32_t)(readingCheckSeconds(due - utcNow()) * 1000);  // backs off while it is late
 }
 
 // Answers at <device name>.local.
