@@ -189,7 +189,7 @@ String isoTime(int64_t epoch) {
 
 Result fetchEntries(const Settings& s, int count, ReadingBuffer& out, char* device, size_t deviceLen) {
     Request req;
-    const Result r = open(s, "entries", String("/api/v1/entries/sgv.json?count=") + count, req);
+    const Result r = open(s, "entries", String(F("/api/v1/entries/sgv.json?count=")) + count, req);
     if (r != Result::Ok) return r;
     JsonDocument filter;
     entriesFilter(filter);
@@ -210,7 +210,7 @@ Result fetchEntries(const Settings& s, int count, ReadingBuffer& out, char* devi
 Result fetchTreatments(const Settings& s, int64_t sinceEpoch, TreatmentBuffer& out, BasalBuffer& basals) {
     Request req;
     const Result r = open(s, "treatments",
-                          "/api/v1/treatments.json?count=400&find[created_at][$gte]=" + isoTime(sinceEpoch), req);
+                          String(F("/api/v1/treatments.json?count=400&find[created_at][$gte]=")) + isoTime(sinceEpoch), req);
     if (r != Result::Ok) return r;
     // Gluroo sends a Temp Basal every 5-30 minutes, so 8 hours is a long list: read it one object at a
     // time, so memory use does not grow with it. Straight into the live buffers (nothing is drawn during
@@ -231,7 +231,7 @@ Result fetchDeviceIob(const Settings& s, int& iobCenti, int64_t& epoch, bool& fo
     JsonDocument filter;
     deviceStatusFilter(filter);
     JsonDocument doc;
-    const Result r = getJson(s, "devicestatus", "/api/v1/devicestatus.json?count=1", filter, doc);
+    const Result r = getJson(s, "devicestatus", F("/api/v1/devicestatus.json?count=1"), filter, doc);
     if (r != Result::Ok) return r;
     found = readDeviceIob(doc, iobCenti, epoch);
     return Result::Ok;

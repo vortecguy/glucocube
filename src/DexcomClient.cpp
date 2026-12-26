@@ -35,7 +35,7 @@ Response post(const Settings& s, const char* step, const String& path, const Str
     Response res;
     diag = Diag();
     diag.step = step;
-    const String url = String("https://") + host(s.region) + "/ShareWebServices/Services/" + path;
+    const String url = String(F("https://")) + host(s.region) + F("/ShareWebServices/Services/") + path;
 #if defined(ESP32)
     WiFiClientSecure client;
     client.setCACert(DEXCOM_ROOT_CAS);
@@ -99,13 +99,13 @@ Result classify(const Response& r) {
 Result login(const Settings& s) {
     sessionId[0] = '\0';
     char accountId[40];
-    Response r = post(s, "auth", "General/AuthenticatePublisherAccount",
+    Response r = post(s, "auth", F("General/AuthenticatePublisherAccount"),
                       String("{\"accountName\":") + quoted(s.dexcomUsername) + ",\"password\":" +
                           quoted(s.dexcomPassword) + ",\"applicationId\":\"" + APPLICATION_ID + "\"}");
     if (r.status != 200) return classify(r);
     if (!parseId(r.body.c_str(), accountId, sizeof accountId)) return Result::BadCredentials;
 
-    r = post(s, "login", "General/LoginPublisherAccountById",
+    r = post(s, "login", F("General/LoginPublisherAccountById"),
              String("{\"accountId\":\"") + accountId + "\",\"password\":" + quoted(s.dexcomPassword) +
                  ",\"applicationId\":\"" + APPLICATION_ID + "\"}");
     if (r.status != 200) return classify(r);
@@ -115,7 +115,7 @@ Result login(const Settings& s) {
 
 Result read(const Settings& s, int minutes, int maxCount, ReadingBuffer& out, bool& sessionExpired) {
     sessionExpired = false;
-    const String path = String("Publisher/ReadPublisherLatestGlucoseValues?sessionId=") + sessionId +
+    const String path = String(F("Publisher/ReadPublisherLatestGlucoseValues?sessionId=")) + sessionId +
                         "&minutes=" + minutes + "&maxCount=" + maxCount;
     Response r = post(s, "read", path, "");
     if (r.status == 200) {

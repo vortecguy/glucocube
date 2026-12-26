@@ -31,13 +31,13 @@ inline String problem(const uint8_t* b, size_t n) {
     const bool app32 = b[0] == 0xe9 && b[32] == 0x32 && b[33] == 0x54 && b[34] == 0xcd && b[35] == 0xab;
 #if defined(ESP32)
     if (app32) return "";
-    if (full) return String("This is the complete image for the first install over USB. Use ") + WANT + ".";
-    if (gz || b[0] == 0xe9) return String("This file is for the Smart Weather Clock, not this NM-TV. Use ") + WANT + ".";
+    if (full) return String(F("This is the complete image for the first install over USB. Use ")) + WANT + ".";
+    if (gz || b[0] == 0xe9) return String(F("This file is for the Smart Weather Clock, not this NM-TV. Use ")) + WANT + ".";
 #else
-    if (app32 || full) return String("This file is for the NM-TV, not this Smart Weather Clock. Use ") + WANT + ".";
+    if (app32 || full) return String(F("This file is for the NM-TV, not this Smart Weather Clock. Use ")) + WANT + ".";
     if (gz || b[0] == 0xe9) return "";
 #endif
-    return String("This isn't a GlucoCube firmware file. Use ") + WANT + ".";
+    return String(F("This isn't a GlucoCube firmware file. Use ")) + WANT + ".";
 }
 
 // Versions such as 0.2.0-beta6: major.minor.patch, then the number of a pre-release. A final 0.2.0

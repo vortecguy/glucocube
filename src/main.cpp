@@ -70,7 +70,9 @@ int appliedBrightness = -1;  // what the schedule last set
 uint32_t previewUntil = 0;   // a brightness preview from the settings page is showing
 constexpr uint32_t PREVIEW_MS = 15 * 1000UL;
 
+#if defined(GTV_AUTO_UPDATE)
 autoupdate::Report updateReport;  // the last automatic update check
+#endif
 bool updateCheckedAtStart = false;
 int updateCheckedDay = -1;        // local day of the year of the last daily check
 
@@ -244,7 +246,7 @@ void showMessage(ScreenMode mode, const char* title, const char* l1, const char*
 // its password and the address to open, for joining by hand. Call after portal::begin(true, ...),
 // which makes the password.
 void showHotspot(ScreenMode mode, const char* title, const char* firstLine) {
-    static char qr[96];
+    static char qr[72];  // WIFI:T:WPA;S:GlucoCube-Setup;P:<up to 16, escaped>;;
     static String pw;
     pw = settings.hotspotPassword;
     if (!hotspot::wifiQrText(portal::SETUP_SSID, pw.c_str(), qr, sizeof qr)) qr[0] = '\0';

@@ -105,19 +105,19 @@ bool allowed() {
     if (!addressedToUs()) {
         if (hotspot) {  // a phone's captive-portal check: send it to the settings page
             server.sendHeader("Location", String("http://") + WiFi.softAPIP().toString() + "/", true);
-            server.send(302, "text/plain", "");
+            server.send(302, "text/plain", F(""));
         } else {
-            server.send(403, "text/plain", "Open GlucoCube by its IP address or .local name.");
+            server.send(403, "text/plain", F("Open GlucoCube by its IP address or .local name."));
         }
         return false;
     }
     if (!fromOwnPage()) {
-        server.send(403, "text/plain", "Refused: the request came from another web page.");
+        server.send(403, "text/plain", F("Refused: the request came from another web page."));
         return false;
     }
     if (hotspot || settings.adminPassword.length() == 0) return true;
     if (waitingAfterWrongPassword()) {
-        server.send(429, "text/plain", "Wrong password. Wait a moment and try again.");
+        server.send(429, "text/plain", F("Wrong password. Wait a moment and try again."));
         return false;
     }
     if (passwordAccepted()) return true;
@@ -131,9 +131,9 @@ bool allowed() {
 
 // Pages must not be shown inside another site's page, where it could steer clicks on them.
 void pageHeaders() {
-    server.sendHeader("X-Frame-Options", "DENY");
-    server.sendHeader("Content-Security-Policy", "frame-ancestors 'none'");
-    server.sendHeader("X-Content-Type-Options", "nosniff");
+    server.sendHeader(F("X-Frame-Options"), F("DENY"));
+    server.sendHeader(F("Content-Security-Policy"), F("frame-ancestors 'none'"));
+    server.sendHeader(F("X-Content-Type-Options"), F("nosniff"));
 }
 
 void sendSettings() {
@@ -192,13 +192,13 @@ void save() {
     s.wifiSsid = server.arg("ssid");
     s.wifiSsid.trim();
     if (s.wifiSsid.length() == 0 || s.wifiSsid.length() > 32) {
-        server.send(400, "text/plain", "Enter the WiFi network name.");
+        server.send(400, "text/plain", F("Enter the WiFi network name."));
         return;
     }
     // A saved WiFi password is only ever tried on the network it was entered for.
     if (server.arg("wifipw").length()) {
         if (server.arg("wifipw").length() > webguard::WIFI_PASSWORD_MAX) {
-            server.send(400, "text/plain", "The WiFi password is too long (64 characters at most).");
+            server.send(400, "text/plain", F("The WiFi password is too long (64 characters at most)."));
             return;
         }
         s.wifiPassword = server.arg("wifipw");
@@ -222,7 +222,7 @@ void save() {
         String token = server.arg("nstoken");
         token.trim();
         if (!nightscout::tokenValid(token.c_str())) {
-            server.send(400, "text/plain", "The token has characters a token can't have (such as spaces), or is too long.");
+            server.send(400, "text/plain", F("The token has characters a token can't have (such as spaces), or is too long."));
             return;
         }
         s.nsToken = token;
@@ -240,7 +240,7 @@ void save() {
         sched.trim();
         uint16_t slots[48];
         if (sched.length() > 0 && (sched.length() > 160 || !parseBasalSchedule(sched.c_str(), slots))) {
-            server.send(400, "text/plain", "Scheduled basal: use time=rate pairs, e.g. 0:00=2.2,6:30=1.8");
+            server.send(400, "text/plain", F("Scheduled basal: use time=rate pairs, e.g. 0:00=2.2,6:30=1.8"));
             return;
         }
         s.basalSchedule = sched;
@@ -250,7 +250,7 @@ void save() {
     if (server.hasArg("updhour") && server.arg("updhour").length()) s.updateHour = constrain(intArg("updhour", 12), -1, 23);
     if (server.hasArg("stale") && server.arg("stale").length()) s.staleMinutes = constrain(intArg("stale", 15), 6, 60);
     if (s.source == DataSource::Nightscout && s.nsUrl.length() == 0) {
-        server.send(400, "text/plain", "Enter the Nightscout, Nocturne or Gluroo URL.");
+        server.send(400, "text/plain", F("Enter the Nightscout, Nocturne or Gluroo URL."));
         return;
     }
     s.units = intArg("units", 0) == 1 ? Units::MmolL : Units::MgDl;
@@ -267,13 +267,13 @@ void save() {
     l.high = intArg("high", 180);
     l.urgentHigh = intArg("uhigh", 250);
     if (!(l.urgentLow >= 40 && l.urgentLow < l.low && l.low < l.high && l.high < l.urgentHigh && l.urgentHigh <= 400)) {
-        server.send(400, "text/plain", "Limits must go up: urgent low < low < high < urgent high.");
+        server.send(400, "text/plain", F("Limits must go up: urgent low < low < high < urgent high."));
         return;
     }
     s.limits = l;
     if (server.arg("appw").length()) {
         if (!hotspot::passwordValid(server.arg("appw").c_str())) {
-            server.send(400, "text/plain", "The setup hotspot password needs 8 to 16 plain characters.");
+            server.send(400, "text/plain", F("The setup hotspot password needs 8 to 16 plain characters."));
             return;
         }
         s.hotspotPassword = server.arg("appw");
@@ -282,14 +282,14 @@ void save() {
         s.adminPassword = "";
     } else if (server.arg("adminpw").length()) {
         if (!webguard::plainText(server.arg("adminpw").c_str(), webguard::ADMIN_PASSWORD_MIN, webguard::ADMIN_PASSWORD_MAX)) {
-            server.send(400, "text/plain", "The settings password needs 8 to 64 plain characters (letters, digits, spaces, punctuation).");
+            server.send(400, "text/plain", F("The settings password needs 8 to 64 plain characters (letters, digits, spaces, punctuation)."));
             return;
         }
         s.adminPassword = server.arg("adminpw");
     }
     settings = s;
     settings.save();
-    server.send(200, "text/plain", "saved");
+    server.send(200, "text/plain", F("saved"));
     restart = true;
     restartAt = millis() + 1500;
 }
@@ -302,7 +302,7 @@ void brightness() {
     if (server.hasArg("preview")) {
         const int level = constrain(server.arg("preview").toInt(), 0, 100);
         if (brightnessHook) brightnessHook(level);
-        server.send(200, "text/plain", "preview");
+        server.send(200, "text/plain", F("preview"));
         return;
     }
     if (server.hasArg("bright")) settings.brightness = constrain(server.arg("bright").toInt(), 5, 100);
@@ -312,17 +312,17 @@ void brightness() {
     if (server.hasArg("nbright")) settings.nightBrightness = constrain(server.arg("nbright").toInt(), 0, 100);
     if (server.arg("save") == "1") settings.save();
     if (brightnessHook) brightnessHook(-1);
-    server.send(200, "text/plain", "saved");
+    server.send(200, "text/plain", F("saved"));
 }
 
 // POST /api/reset?confirm=erase -> forget every setting (WiFi, passwords, tokens) and restart in setup mode.
 void factoryReset() {
     if (!allowed()) return;
     if (server.arg("confirm") != "erase") {
-        server.send(400, "text/plain", "Add confirm=erase.");
+        server.send(400, "text/plain", F("Add confirm=erase."));
         return;
     }
-    server.send(200, "text/plain", "erased");
+    server.send(200, "text/plain", F("erased"));
     erase = true;
     restart = true;
     restartAt = millis() + 1500;
@@ -353,7 +353,7 @@ void scan() {
 void panel() {
     if (!allowed()) return;
     if (server.method() == HTTP_GET && server.args() > 0) {
-        server.send(405, "text/plain", "Use POST to change the panel, e.g. curl -X POST \"http://<address>/api/panel?rot=0&save=1\"");
+        server.send(405, "text/plain", F("Use POST to change the panel, e.g. curl -X POST \"http://<address>/api/panel?rot=0&save=1\""));
         return;
     }
     PanelConfig c = settings.panel;
@@ -372,7 +372,7 @@ void panel() {
     if (server.hasArg("rot")) { c.rotation = (uint8_t)server.arg("rot").toInt(); changed = true; }
     const bool test = changed || server.hasArg("label");
     if (test && !panelConfigValid(c)) {
-        server.send(400, "text/plain", "Not allowed: pins must be safe GPIOs, distinct, mode 0 or 3.");
+        server.send(400, "text/plain", F("Not allowed: pins must be safe GPIOs, distinct, mode 0 or 3."));
         return;
     }
     if (test) {
@@ -557,7 +557,7 @@ void updateDone() {
     if (!allowed()) return;
     if (updateOk) {
         updateOk = false;
-        server.send(200, "text/plain", "ok");
+        server.send(200, "text/plain", F("ok"));
         restart = true;
         restartAt = millis() + 1500;
     } else {
@@ -631,7 +631,7 @@ void begin(bool setupHotspot, std::function<String()> statusJson) {
         String info;
         serializeJson(b, info);
         server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-        server.send(200, "text/html", "");
+        server.send(200, "text/html", F(""));
         server.sendContent_P(PAGE_UPDATE_A);
         server.sendContent(info);
         server.sendContent_P(PAGE_UPDATE_B);
@@ -653,9 +653,9 @@ void begin(bool setupHotspot, std::function<String()> statusJson) {
     server.onNotFound([] {
         if (hotspot) {
             server.sendHeader("Location", String("http://") + WiFi.softAPIP().toString() + "/", true);
-            server.send(302, "text/plain", "");
+            server.send(302, "text/plain", F(""));
         } else {
-            server.send(404, "text/plain", "Not found");
+            server.send(404, "text/plain", F("Not found"));
         }
     });
 #if defined(ESP32)
