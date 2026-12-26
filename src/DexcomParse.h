@@ -40,7 +40,7 @@ inline ErrorKind parseError(const char* body) {
 
 // [{"WT":"Date(1703182152000)","ST":"...","DT":"...","Value":123,"Trend":"Flat"}, ...]
 // Adds every valid reading to `out` and returns how many were valid, or -1 when the body is not a list.
-inline int parseReadings(const char* body, ReadingBuffer& out) {
+inline int parseReadings(const char* body, ReadingBuffer& out, int64_t now = 0) {
     JsonDocument filter;
     filter[0]["WT"] = true;
     filter[0]["Value"] = true;
@@ -60,7 +60,7 @@ inline int parseReadings(const char* body, ReadingBuffer& out) {
         } else {
             r.trend = trendFromNumber(item["Trend"] | 0);
         }
-        if (r.epoch == 0 || r.mgdl <= 0 || r.mgdl > 1000) continue;
+        if (r.epoch == 0 || r.mgdl <= 0 || r.mgdl > 1000 || fromTheFuture(r.epoch, now)) continue;
         out.add(r);
         valid++;
     }

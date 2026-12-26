@@ -262,7 +262,8 @@ uint32_t msUntilNextReading() {
     const int64_t due = readings.latest().epoch + READING_INTERVAL + READING_DELAY;
     const int64_t wait = due - utcNow();
     if (wait <= 0) return 30 * 1000UL;        // overdue: check every 30 s
-    return (uint32_t)(wait * 1000);
+    constexpr int64_t MAX_WAIT = 6 * 60;      // never longer than this without checking
+    return (uint32_t)((wait < MAX_WAIT ? wait : MAX_WAIT) * 1000);
 }
 
 void fetchIfDue() {

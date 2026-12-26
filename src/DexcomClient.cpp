@@ -119,7 +119,8 @@ Result read(const Settings& s, int minutes, int maxCount, ReadingBuffer& out, bo
                         "&minutes=" + minutes + "&maxCount=" + maxCount;
     Response r = post(s, "read", path, "");
     if (r.status == 200) {
-        return parseReadings(r.body.c_str(), out) >= 0 ? Result::Ok : Result::ServerError;
+        const int64_t t = (int64_t)time(nullptr);
+        return parseReadings(r.body.c_str(), out, t > 1700000000 ? t : 0) >= 0 ? Result::Ok : Result::ServerError;
     }
     if (r.status > 0 && parseError(r.body.c_str()) == ErrorKind::SessionExpired) {
         sessionExpired = true;

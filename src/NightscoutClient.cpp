@@ -194,8 +194,10 @@ Result fetchEntries(const Settings& s, int count, ReadingBuffer& out, char* devi
     JsonDocument filter;
     entriesFilter(filter);
     int64_t newestMs = 0;
+    const int64_t t = (int64_t)time(nullptr);
+    const int64_t now = t > 1700000000 ? t : 0;  // 0 until NTP has set the clock
     diag.items = forEachElement(req.http.getStream(), filter[0], [&](JsonObject e) {
-        if (!readEntry(e, out)) return;
+        if (!readEntry(e, out, now)) return;
         const int64_t ms = e["date"] | (int64_t)0;
         if (ms > newestMs) {
             newestMs = ms;

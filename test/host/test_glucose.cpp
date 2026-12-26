@@ -111,6 +111,13 @@ static void testDexcomParsing() {
     CHECK(rb.latest().mgdl == 131 && rb.latest().trend == Trend::FortyFiveUp);
     CHECK(dexcom::parseReadings("{\"Code\":\"x\"}", rb) == -1);
     CHECK(dexcom::parseReadings("[]", rb) == 0);
+    // A reading stamped well ahead of the clock is dropped; one within 5 minutes is kept.
+    ReadingBuffer fb;
+    CHECK(dexcom::parseReadings(body, fb, 1703182452 - 301) == 1);  // the 131 is 5 min 1 s ahead
+    CHECK(fb.size() == 1 && fb.latest().mgdl == 120);
+    ReadingBuffer fb2;
+    CHECK(dexcom::parseReadings(body, fb2, 1703182452 - 300) == 2);
+    CHECK(fromTheFuture(1000 + 301, 1000) && !fromTheFuture(1000 + 300, 1000) && !fromTheFuture(999999, 0));
 }
 
 static void testNightWindow() {
@@ -163,6 +170,10 @@ static void testNightscout() {
     CHECK(!deserializeJson(doc, entries, DeserializationOption::Filter(f)));
     ReadingBuffer rb;
     CHECK(nightscout::readEntries(doc, rb) == 2);
+    {
+        ReadingBuffer fut;
+        CHECK(nightscout::readEntries(doc, fut, 1796015220 - 1) == 1);  // the newest is 5 min 1 s ahead
+    }
     CHECK(rb.size() == 2 && rb.latest().mgdl == 128 && rb.latest().trend == Trend::FortyFiveDown);
     CHECK(rb[0].trend == Trend::NotComputable);
     char dev[12] = "old";

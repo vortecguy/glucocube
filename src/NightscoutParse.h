@@ -57,10 +57,10 @@ inline void treatmentsFilter(JsonDocument& f) {
 }
 
 // One entry object -> a reading in `out`. Returns true when one was kept.
-inline bool readEntry(JsonObject e, ReadingBuffer& out) {
+inline bool readEntry(JsonObject e, ReadingBuffer& out, int64_t now = 0) {
     const int sgv = e["sgv"] | 0;
     const int64_t ms = e["date"] | (int64_t)0;
-    if (sgv <= 0 || ms < 1000000000000LL) return false;
+    if (sgv <= 0 || ms < 1000000000000LL || fromTheFuture(ms / 1000, now)) return false;
     Reading r;
     r.epoch = ms / 1000;
     r.mgdl = (int16_t)(sgv > 401 ? 401 : sgv);
@@ -78,11 +78,11 @@ inline void entryDevice(JsonObject e, char* out, size_t len) {
 }
 
 // /api/v1/entries/sgv.json -> readings. Returns how many were read, or -1 if it is not an array.
-inline int readEntries(JsonDocument& doc, ReadingBuffer& out) {
+inline int readEntries(JsonDocument& doc, ReadingBuffer& out, int64_t now = 0) {
     JsonArray arr = doc.as<JsonArray>();
     if (arr.isNull()) return -1;
     int n = 0;
-    for (JsonObject e : arr) n += readEntry(e, out) ? 1 : 0;
+    for (JsonObject e : arr) n += readEntry(e, out, now) ? 1 : 0;
     return n;
 }
 

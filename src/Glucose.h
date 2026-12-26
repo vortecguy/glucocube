@@ -39,6 +39,11 @@ struct Limits {
 // Readings arrive every 5 minutes and the screen shows 3 hours. Gluroo sends about 21 an hour (some
 // readings twice, seconds apart, from a second uploader), so 3 hours there is about 63.
 constexpr size_t MAX_READINGS = 72;
+
+// A reading stamped further ahead of the clock than this is wrong (a phone or uploader with a bad
+// clock): shown, it would look current for hours. `now` is UTC seconds, 0 when the clock is not set.
+constexpr int64_t MAX_FUTURE_SECONDS = 5 * 60;
+inline bool fromTheFuture(int64_t epoch, int64_t now) { return now > 0 && epoch > now + MAX_FUTURE_SECONDS; }
 constexpr int64_t HISTORY_SECONDS = 3 * 60 * 60;
 
 // Oldest first, unique by epoch.
