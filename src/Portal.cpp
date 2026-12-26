@@ -216,16 +216,24 @@ void save() {
     s.source = intArg("src", 0) == 1 ? DataSource::Nightscout : DataSource::Dexcom;
     s.nsUrl = server.arg("nsurl");
     s.nsUrl.trim();
+    // A token pasted as part of the address moves to the token setting: the address is shown on the
+    // settings page, a token never is.
+    String newToken = server.arg("nstoken");
+    newToken.trim();
+    if (newToken.length() == 0) {
+        char fromUrl[202];  // one more than a token may have, so one that is too long is refused below
+        nightscout::tokenFromUrl(s.nsUrl.c_str(), fromUrl, sizeof fromUrl);
+        newToken = fromUrl;
+    }
+    s.nsUrl = s.nsUrl.substring(0, nightscout::urlLengthWithoutQuery(s.nsUrl.c_str()));
     // Likewise a token is only ever sent to the site it was entered for.
-    if (s.nsUrl != settings.nsUrl && server.arg("nstoken").length() == 0) s.nsToken = "";
-    if (server.arg("nstoken").length()) {
-        String token = server.arg("nstoken");
-        token.trim();
-        if (!nightscout::tokenValid(token.c_str())) {
+    if (s.nsUrl != settings.nsUrl) s.nsToken = "";
+    if (newToken.length()) {
+        if (!nightscout::tokenValid(newToken.c_str())) {
             server.send(400, "text/plain", F("The token has characters a token can't have (such as spaces), or is too long."));
             return;
         }
-        s.nsToken = token;
+        s.nsToken = newToken;
     }
     if (server.arg("nstokenclear") == "1") s.nsToken = "";
     s.showTreatments = intArg("treat", 1) == 1;
@@ -240,7 +248,7 @@ void save() {
         sched.trim();
         uint16_t slots[48];
         if (sched.length() > 0 && (sched.length() > 160 || !parseBasalSchedule(sched.c_str(), slots))) {
-            server.send(400, "text/plain", F("Scheduled basal: use time=rate pairs, e.g. 0:00=2.2,6:30=1.8"));
+            server.send(400, "text/plain", F("Scheduled basal: use time=rate pairs, e.g. 0:00=1.0,8:00=1.2"));
             return;
         }
         s.basalSchedule = sched;

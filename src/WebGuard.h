@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <initializer_list>
 
 namespace webguard {
 
@@ -21,7 +22,9 @@ inline bool sameName(const char* s, size_t n, const char* want) {
 }
 
 // Is the Host header this device's IP address or its name (glucocube-xxxxxx), alone or followed by a
-// domain such as .local, .lan or .home? A page using DNS rebinding sends its own site's name instead.
+// home network's domain? A page using DNS rebinding sends a name under its own site's domain instead,
+// which may start with this device's name, so only domains nobody can register are accepted. On a
+// network with another domain, the IP address and .local still work.
 inline bool hostIsDevice(const char* host, const char* ip, const char* name) {
     if (host == nullptr || host[0] == '\0') return false;
     const char* colon = strchr(host, ':');
@@ -32,13 +35,10 @@ inline bool hostIsDevice(const char* host, const char* ip, const char* name) {
     const size_t a = strlen(name);
     if (n < a || !sameName(host, a, name)) return false;
     if (n == a) return true;
-    // name.something: a dot, then letters, digits, dots and dashes only
-    if (host[a] != '.' || n == a + 1) return false;
-    for (size_t i = a + 1; i < n; i++) {
-        const char c = host[i];
-        if (!isalnum((unsigned char)c) && c != '.' && c != '-') return false;
+    for (const char* domain : {".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain"}) {
+        if (sameName(host + a, n - a, domain)) return true;
     }
-    return true;
+    return false;
 }
 
 // Browsers name the page that sent a request in Origin (always for a POST from another site);

@@ -36,7 +36,7 @@ struct Settings {
     uint16_t carbRatio = 5;      // grams per unit
     uint16_t carbMinutes = 300;  // carbs are absorbed over this
     uint16_t carbPeakMin = 60;   // fastest absorption this long after eating
-    String basalSchedule = "0:00=2.2,6:30=1.8,12:00=2.2,17:00=2.2,22:00=2.1";  // local time, u/hr
+    String basalSchedule;        // local time, u/hr, e.g. "0:00=1.0,8:00=1.2"; empty = not used
     bool forecast = true;        // forecast BG line for the next hour, and the estimate
     bool autoUpdate = false;     // install new releases by itself: at start-up and once a day
     int8_t updateHour = 12;      // local hour of the daily check; -1 = only at start-up

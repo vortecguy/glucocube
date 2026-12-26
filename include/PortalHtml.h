@@ -56,7 +56,7 @@ h3{font-size:.95rem;margin:4px 0 0}
 <label>Carb ratio (grams per unit)<input id="cr" name="cr" type="number" min="1" max="100"></label></div>
 <div class="row"><label>Carbs absorbed over (hours)<input id="carbmin" name="carbmin" type="number" min="1" max="8" step="0.5"></label>
 <label>Fastest absorption after (minutes)<input id="cpeak" name="cpeak" type="number" min="15" max="240"></label></div>
-<label>Scheduled basal, local time<input id="sched" name="sched" placeholder="0:00=2.2,6:30=1.8,12:00=2.2" autocomplete="off"><small>Basal above or below this counts as extra or missing insulin.</small></label>
+<label>Scheduled basal, local time<input id="sched" name="sched" placeholder="0:00=1.0,8:00=1.2,20:00=0.9" autocomplete="off"><small>Basal above or below this counts as extra or missing insulin.</small></label>
 <p style="border:2px solid #c00;background:#fee;color:#600;padding:6px"><b>&#9888; Forecast warning:</b> the forecast depends entirely on every carb eaten being logged in Gluroo. Carbs eaten but not logged (snacks, drinks, glucose tabs) make it read low; exercise, illness and stress are not in it at all. It is a picture, not a dosing tool.</p>
 <label>Forecast line for the next hour<select id="forecast" name="forecast"><option value="1">Show</option><option value="0">Hide</option></select></label>
 </div>

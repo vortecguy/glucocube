@@ -58,7 +58,7 @@ private:
     size_t count_ = 0;
 };
 
-// "0:00=2.2,6:30=1.8,12:00=2.2" -> 48 half-hour slots of local time (u/hr x 100). False when nothing
+// "0:00=1.0,8:00=1.2,20:00=0.9" -> 48 half-hour slots of local time (u/hr x 100). False when nothing
 // parses (the slots are then left alone).
 inline bool parseBasalSchedule(const char* text, uint16_t* slots) {
     int startSlot[24];

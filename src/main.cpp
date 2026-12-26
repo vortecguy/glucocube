@@ -84,7 +84,7 @@ constexpr int64_t READING_DELAY = 20;  // Dexcom publishes a little after the se
 
 int64_t utcNow() { return (int64_t)time(nullptr); }
 
-// "glucocube-57d9dd": unique per device (the chip ID, the last 3 bytes of the MAC), so several
+// "glucocube-1a2b3c": unique per device (the chip ID, the last 3 bytes of the MAC), so several
 // units on one network each answer at their own <name>.local.
 String deviceName() {
 #if defined(ESP32)
@@ -550,6 +550,7 @@ void poll() {
 
 void setup() {
     Serial.begin(115200);
+    WiFi.persistent(false);  // the ESP32 would keep its own copy of the WiFi password in flash
     settings.load();
     display::begin(settings.panel);
 

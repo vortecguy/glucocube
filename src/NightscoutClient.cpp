@@ -21,7 +21,7 @@ namespace {
 
 Diag diag;
 
-// "https://abc.ns.gluroo.com/" -> "https://abc.ns.gluroo.com". A token in the URL ("?token=...") is kept.
+// "https://abc.ns.gluroo.com/" -> "https://abc.ns.gluroo.com".
 String baseUrl(const Settings& s) {
     String u = s.nsUrl;
     u.trim();
@@ -35,14 +35,6 @@ String baseUrl(const Settings& s) {
 String tokenParam(const Settings& s) {
     String t = s.nsToken;
     t.trim();
-    if (t.length() == 0) {
-        const int q = s.nsUrl.indexOf("token=");
-        if (q >= 0) {
-            t = s.nsUrl.substring(q + 6);
-            const int amp = t.indexOf('&');
-            if (amp >= 0) t = t.substring(0, amp);
-        }
-    }
     return t;
 }
 

@@ -112,7 +112,7 @@ int main() {
     // Nightscout / Gluroo: boluses, carbs, the active carbs | IOB pill, estimate, carb and insulin curves,
     // forecast and stale data, with the default CF / CR / basal schedule.
     static uint16_t sched[48];
-    parseBasalSchedule("0:00=2.2,6:30=1.8,12:00=2.2,17:00=2.2,22:00=2.1", sched);
+    parseBasalSchedule("0:00=2.0,8:00=1.8,20:00=2.0", sched);
     auto gluroo = [&](ScreenState st) {
         st.isf = 35;
         st.carbRatio = 5;

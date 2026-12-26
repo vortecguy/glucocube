@@ -1,4 +1,5 @@
 // Host tests for the glucose model and the Dexcom Share parser: make -C test/host test
+#include <string>
 #include <cstdio>
 #include <cstring>
 
@@ -233,9 +234,10 @@ static void testGlurooEnhancements() {
 
     // Basal schedule.
     uint16_t slots[48] = {};
-    CHECK(parseBasalSchedule("0:00=2.2,6:30=1.8,12:00=2.2,17:00=2.25,22:00=2.1", slots));
-    CHECK(slots[0] == 220 && slots[12] == 220 && slots[13] == 180 && slots[23] == 180 && slots[24] == 220);
-    CHECK(slots[34] == 225 && slots[44] == 210 && slots[47] == 210);
+    CHECK(parseBasalSchedule("0:00=1.0,7:30=0.8,13:00=1.25,21:00=0.9", slots));
+    CHECK(slots[0] == 100 && slots[14] == 100 && slots[15] == 80 && slots[25] == 80 && slots[26] == 125);
+    CHECK(slots[41] == 125 && slots[42] == 90 && slots[47] == 90);
+    CHECK(!parseBasalSchedule("", slots));  // the default: no schedule
     CHECK(parseBasalSchedule("6:00=1.5", slots) && slots[0] == 150 && slots[47] == 150);  // wraps
     CHECK(!parseBasalSchedule("junk", slots));
     CHECK(parseBasalSchedule("x, 8:00=1.0", slots) && slots[20] == 100);
@@ -356,6 +358,21 @@ static void testTokens() {
     CHECK(nightscout::tokenIsNocturne("noc_abc"));
     CHECK(!nightscout::tokenIsNocturne("glucocube-abc"));
     CHECK(!nightscout::tokenIsNocturne(nullptr));
+
+    // A token pasted as part of the address.
+    char t[202];
+    auto from = [&](const char* url) { nightscout::tokenFromUrl(url, t, sizeof t); return t; };
+    CHECK(strcmp(from("https://site.example/?token=abc-123"), "abc-123") == 0);
+    CHECK(strcmp(from("https://site.example?x=1&token=abc&y=2"), "abc") == 0);
+    CHECK(strcmp(from("https://site.example/?token=abc#top"), "abc") == 0);
+    CHECK(strcmp(from("https://site.example/"), "") == 0);
+    CHECK(strcmp(from("https://site.example/token=abc"), "") == 0);
+    CHECK(strcmp(from("https://site.example/?mytoken=abc&"), "") == 0);
+    CHECK(strcmp(from(""), "") == 0);
+    const std::string tooLong = "https://site.example/?token=" + std::string(300, 'a');
+    CHECK(!nightscout::tokenValid(from(tooLong.c_str())));
+    CHECK(nightscout::urlLengthWithoutQuery("https://site.example/?token=abc") == 21);
+    CHECK(nightscout::urlLengthWithoutQuery("https://site.example") == 20);
 }
 
 static void testHotspot() {
@@ -378,31 +395,33 @@ static void testHotspot() {
 
 static void testWebGuard() {
     using namespace webguard;
-    const char* ip = "192.168.4.37";
-    const char* name = "glucocube-a89868";
-    CHECK(hostIsDevice("192.168.4.37", ip, name));
-    CHECK(hostIsDevice("192.168.4.37:80", ip, name));
-    CHECK(!hostIsDevice("192.168.4.37:8080", ip, name));
-    CHECK(hostIsDevice("glucocube-a89868", ip, name));
-    CHECK(hostIsDevice("GlucoCube-A89868.local", ip, name));
-    CHECK(hostIsDevice("glucocube-a89868.lan", ip, name));
-    CHECK(hostIsDevice("glucocube-a89868.home.arpa", ip, name));
-    CHECK(!hostIsDevice("glucocube-a89868x.local", ip, name));
-    CHECK(!hostIsDevice("glucocube-a89868.", ip, name));
-    CHECK(!hostIsDevice("glucocube-a89868.evil/x", ip, name));
+    const char* ip = "192.168.1.50";
+    const char* name = "glucocube-1a2b3c";
+    CHECK(hostIsDevice("192.168.1.50", ip, name));
+    CHECK(hostIsDevice("192.168.1.50:80", ip, name));
+    CHECK(!hostIsDevice("192.168.1.50:8080", ip, name));
+    CHECK(hostIsDevice("glucocube-1a2b3c", ip, name));
+    CHECK(hostIsDevice("GlucoCube-1A2B3C.local", ip, name));
+    CHECK(hostIsDevice("glucocube-1a2b3c.lan", ip, name));
+    CHECK(hostIsDevice("glucocube-1a2b3c.home.arpa", ip, name));
+    CHECK(!hostIsDevice("glucocube-1a2b3cx.local", ip, name));
+    CHECK(!hostIsDevice("glucocube-1a2b3c.", ip, name));
+    CHECK(!hostIsDevice("glucocube-1a2b3c.evil/x", ip, name));
+    CHECK(!hostIsDevice("glucocube-1a2b3c.attacker.example", ip, name));  // DNS rebinding with our name
+    CHECK(!hostIsDevice("glucocube-1a2b3c.local.attacker.example", ip, name));
     CHECK(!hostIsDevice("attacker.example", ip, name));
     CHECK(!hostIsDevice("", ip, name));
     CHECK(!hostIsDevice(nullptr, ip, name));
-    CHECK(!hostIsDevice("192.168.4.3", ip, name));
+    CHECK(!hostIsDevice("192.168.1.5", ip, name));
 
-    CHECK(originIsOwnPage(nullptr, "192.168.4.37"));  // curl and other scripts
-    CHECK(originIsOwnPage("", "192.168.4.37"));
-    CHECK(originIsOwnPage("http://192.168.4.37", "192.168.4.37"));
-    CHECK(originIsOwnPage("http://GLUCOCUBE-a89868.local", "glucocube-a89868.local"));
-    CHECK(!originIsOwnPage("http://attacker.example", "192.168.4.37"));
-    CHECK(!originIsOwnPage("https://192.168.4.37", "192.168.4.37"));
-    CHECK(!originIsOwnPage("null", "192.168.4.37"));
-    CHECK(!originIsOwnPage("http://192.168.4.37", nullptr));
+    CHECK(originIsOwnPage(nullptr, "192.168.1.50"));  // curl and other scripts
+    CHECK(originIsOwnPage("", "192.168.1.50"));
+    CHECK(originIsOwnPage("http://192.168.1.50", "192.168.1.50"));
+    CHECK(originIsOwnPage("http://GLUCOCUBE-1a2b3c.local", "glucocube-1a2b3c.local"));
+    CHECK(!originIsOwnPage("http://attacker.example", "192.168.1.50"));
+    CHECK(!originIsOwnPage("https://192.168.1.50", "192.168.1.50"));
+    CHECK(!originIsOwnPage("null", "192.168.1.50"));
+    CHECK(!originIsOwnPage("http://192.168.1.50", nullptr));
 
     CHECK(plainText("correct horse", ADMIN_PASSWORD_MIN, ADMIN_PASSWORD_MAX));
     CHECK(!plainText("short", ADMIN_PASSWORD_MIN, ADMIN_PASSWORD_MAX));

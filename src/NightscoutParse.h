@@ -21,6 +21,25 @@ inline bool tokenValid(const char* token) {
     return n > 0;
 }
 
+// A pasted site address can carry its token: https://site/?token=abc. The token is moved to the token
+// setting, which never leaves the device, and the address is kept without its query.
+inline size_t urlLengthWithoutQuery(const char* url) { return strcspn(url, "?#"); }
+
+// Copies the token in the address's query to `out`, cut to fit; "" when there is none.
+inline void tokenFromUrl(const char* url, char* out, size_t len) {
+    out[0] = '\0';
+    for (const char* p = url + strcspn(url, "?#"); *p == '?' || *p == '&'; p += strcspn(p, "&#")) {
+        p++;
+        if (strncmp(p, "token=", 6) != 0) continue;
+        p += 6;
+        size_t n = strcspn(p, "&#");
+        if (n >= len) n = len - 1;
+        memcpy(out, p, n);
+        out[n] = '\0';
+        return;
+    }
+}
+
 // Nocturne's API tokens start with "noc_" and go in "Authorization: Bearer". Nightscout reads that
 // header as a signed login and refuses other tokens there, so they keep the token= and api-secret way.
 inline bool tokenIsNocturne(const char* token) { return token != nullptr && strncmp(token, "noc_", 4) == 0; }

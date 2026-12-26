@@ -74,6 +74,12 @@ bool panelConfigValid(const PanelConfig& c) {
 #include <ArduinoJson.h>
 #include <LittleFS.h>
 
+#include "NightscoutParse.h"
+#if defined(ESP32)
+#include <WiFi.h>
+#include <nvs_flash.h>
+#endif
+
 static const char* SETTINGS_FILE = "/settings.json";
 
 void Settings::load() {
@@ -134,6 +140,18 @@ void Settings::load() {
     }
     f.close();
     sanitize(*this);
+    // Up to 0.2.0-beta6 a token pasted as part of the address stayed in it, where the settings page
+    // shows it. Move it to the token setting.
+    const size_t bare = nightscout::urlLengthWithoutQuery(nsUrl.c_str());
+    if (bare < nsUrl.length()) {
+        if (nsToken.length() == 0) {
+            char token[202];
+            nightscout::tokenFromUrl(nsUrl.c_str(), token, sizeof token);
+            if (nightscout::tokenValid(token)) nsToken = token;
+        }
+        nsUrl = nsUrl.substring(0, bare);
+        save();
+    }
 }
 
 void Settings::save() const {
@@ -197,4 +215,10 @@ void Settings::clear() {
 void Settings::eraseAll() {
     LittleFS.end();
     LittleFS.format();
+#if defined(ESP32)
+    // The WiFi library keeps its own copy of the network and password here (versions up to
+    // 0.2.0-beta6 let it). Nothing else GlucoCube needs is in it.
+    WiFi.mode(WIFI_OFF);
+    nvs_flash_erase();
+#endif
 }
