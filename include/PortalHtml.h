@@ -79,6 +79,12 @@ a{color:var(--accent)}
 <label>Urgent high<input id="uhigh" name="uhigh" type="number" min="150" max="400"></label></div>
 <label>Show "NO NEW BG" after (minutes)<input id="stale" name="stale" type="number" min="6" max="60"><small>The value is struck through and the arrow hidden; after an hour it is not shown at all.</small></label>
 </section>
+<section id="updsec" hidden><h2>Updates</h2>
+<label>Install new versions automatically<select id="autoupd" name="autoupd"><option value="0">Off: I'll update from the update page</option><option value="1">On</option></select></label>
+<label>Check for updates<select id="updhour" name="updhour"><option value="-1">Only when GlucoCube starts</option></select></label>
+<p>When on, GlucoCube checks the project site for a newer release each time it starts, and once a day at the time chosen, and installs it by itself. Glucose is not shown for a minute or two while it updates, so pick a time when someone is awake and has another way to see glucose. Settings are kept. A version that fails to install is not tried again for a day.</p>
+<p><a href="/update">Update firmware</a> by hand at any time.</p>
+</section>
 <section><h2>Settings password</h2>
 <p>Optional. When set, this page and firmware updates ask for user <b>admin</b> and this password.</p>
 <label>New password<input id="adminpw" name="adminpw" type="password" autocomplete="new-password"><small id="adminHint"></small></label>
@@ -93,9 +99,11 @@ function srcChanged(){const ns=$("src").value=="1";$("nsSection").hidden=!ns;$("
 const keepHint="Saved. Leave empty to keep it."
 async function load(){
   try{
+    for(let h=0;h<24;h++){const o=document.createElement("option");o.value=h;o.textContent="At start-up and daily at "+String(h).padStart(2,"0")+":00 ("+((h+11)%12+1)+(h<12?" AM":" PM")+")";$("updhour").append(o)}
     const s=await (await fetch("/api/settings")).json()
-    for(const k of ["ssid","dexuser","region","src","nsurl","treat","isf","cr","carbmin","cpeak","sched","forecast","stale","units","h24","tz","bright","nstart","nend","nbright","ulow","low","high","uhigh"]) if(k in s) $(k).value=s[k]
+    for(const k of ["ssid","dexuser","region","src","nsurl","treat","isf","cr","carbmin","cpeak","sched","forecast","autoupd","updhour","stale","units","h24","tz","bright","nstart","nend","nbright","ulow","low","high","uhigh"]) if(k in s) $(k).value=s[k]
     $("ndim").checked=!!s.ndim
+    $("updsec").hidden=!s.autoupdOk
     $("nbrightOut").textContent=$("nbright").value+"%"
     $("wifipwHint").textContent=s.hasWifiPassword?keepHint:""
     $("dexpwHint").textContent=s.hasDexcomPassword?keepHint:""

@@ -90,6 +90,7 @@ Each release has these files:
 | `glucocube-<version>.bin.gz` | Smart Weather Clock, through the stock or GlucoCube update page |
 
 - **NM-TV:** flash the complete image from Chrome or Edge with Espressif's browser flasher at 115200 baud. The [NM-TV install guide](docs/INSTALL-NM-TV.md) has every step.
+- **Automatic updates (NM-TV, after 0.2.0-beta6):** an optional setting lets the display install new releases by itself, at start-up and once a day at an hour you choose. Downloads are checked against the published SHA-256 before they are installed; see the [NM-TV install guide](docs/INSTALL-NM-TV.md#updating).
 - **Smart Weather Clock:** upload the `.bin.gz` through the clock's stock update page at `http://<clock's address>/update`. The [clock install guide](docs/INSTALL-SMART-WEATHER-CLOCK.md) walks through every step with screenshots.
 
 Before you start on the Smart Weather Clock:

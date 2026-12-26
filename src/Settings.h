@@ -38,6 +38,8 @@ struct Settings {
     uint16_t carbPeakMin = 60;   // fastest absorption this long after eating
     String basalSchedule = "0:00=2.2,6:30=1.8,12:00=2.2,17:00=2.2,22:00=2.1";  // local time, u/hr
     bool forecast = true;        // forecast BG line for the next hour, and the estimate
+    bool autoUpdate = false;     // install new releases by itself: at start-up and once a day
+    int8_t updateHour = 12;      // local hour of the daily check; -1 = only at start-up
     uint8_t staleMinutes = 15;   // BG older than this is shown as stale ("NO NEW BG")
     Units units = Units::MgDl;
     Limits limits;

@@ -321,5 +321,21 @@ int main() {
     s.line2 = "Settings at";
     s.line3 = "http://192.168.4.47";
     render("11-waiting", s);
+
+    s = base(nullptr);
+    s.mode = ScreenMode::Waiting;
+    s.title = "Updating GlucoCube";
+    s.line1 = "to v0.2.0-beta7";
+    s.line2 = "Downloading 45%";
+    s.line3 = "Don't unplug it";
+    render("12-updating", s);
+
+    s = base(nullptr);
+    s.mode = ScreenMode::Waiting;
+    s.title = "GlucoCube updated";
+    s.line1 = "v0.2.0-beta7 installed";
+    s.line2 = "Restarting...";
+    s.line3 = "";
+    render("13-updated", s);
     return 0;
 }

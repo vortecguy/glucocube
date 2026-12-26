@@ -17,6 +17,7 @@
 #include <ESP8266mDNS.h>
 #endif
 
+#include "AutoUpdate.h"
 #include "Board.h"
 #include "DexcomClient.h"
 #include "NightscoutClient.h"
@@ -64,6 +65,10 @@ int lastDrawnMinute = -1;
 int appliedBrightness = -1;  // what the schedule last set
 uint32_t previewUntil = 0;   // a brightness preview from the settings page is showing
 constexpr uint32_t PREVIEW_MS = 15 * 1000UL;
+
+autoupdate::Report updateReport;  // the last automatic update check
+bool updateCheckedAtStart = false;
+int updateCheckedDay = -1;        // local day of the year of the last daily check
 
 constexpr uint32_t WIFI_FALLBACK_MS = 3 * 60 * 1000UL;  // still offline after this: also open the setup hotspot
 constexpr uint32_t FULL_REFRESH_MS = 30 * 60 * 1000UL;  // refill gaps in the 3-hour history
@@ -157,6 +162,16 @@ String statusJson() {
     doc["rssi"] = WiFi.RSSI();
     doc["source"] = sourceName();
     doc["dexcom"] = !settings.hasSource() ? "not set up" : haveResult ? describeResult(lastResult) : "starting";
+#if defined(GTV_AUTO_UPDATE)
+    JsonObject au = doc["autoUpdate"].to<JsonObject>();
+    au["enabled"] = settings.autoUpdate;
+    if (updateReport.when) {
+        au["result"] = autoupdate::describe(updateReport.outcome);
+        au["detail"] = updateReport.detail;
+        au["latest"] = updateReport.latest;
+        au["checkedSecondsAgo"] = utcNow() - updateReport.when;
+    }
+#endif
     if (settings.source == DataSource::Nightscout) {
         const nightscout::Diag& n = nightscout::lastDiag();
         JsonObject nd = doc["nsLast"].to<JsonObject>();
@@ -298,6 +313,54 @@ void fetchIfDue() {
         }
     }
 }
+
+#if defined(GTV_AUTO_UPDATE)
+// Automatic updates (off unless turned on in settings): once at start-up, and daily at the hour set (none if -1).
+void showUpdateProgress(const char* version, int percent) {
+    static String to, pct;
+    to = String("to v") + version;
+    pct = String("Downloading ") + percent + "%";
+    showMessage(ScreenMode::Waiting, "Updating GlucoCube", to.c_str(), pct.c_str(), "Don't unplug it");
+    dirty = false;
+    display::show(screen);
+}
+
+void autoUpdateIfDue() {
+    if (!settings.autoUpdate || !clockSet() || portal::restartPending()) return;
+    time_t t = (time_t)utcNow();
+    struct tm local;
+    localtime_r(&t, &local);
+    const bool atStart = !updateCheckedAtStart;
+    const bool inHour = settings.updateHour >= 0 && local.tm_hour == settings.updateHour;
+    const bool daily = inHour && local.tm_yday != updateCheckedDay;
+    if (!atStart && !daily) return;
+    updateCheckedAtStart = true;
+    if (inHour) updateCheckedDay = local.tm_yday;
+
+    const ScreenMode modeBefore = screen.mode;
+    const char *title = screen.title, *l1 = screen.line1, *l2 = screen.line2, *l3 = screen.line3;
+    display::releaseBuffer();
+    const autoupdate::Outcome o = autoupdate::run(showUpdateProgress, updateReport);
+    if (o == autoupdate::Outcome::Installed) {
+        static String l;
+        l = String("v") + updateReport.latest + " installed";
+        showMessage(ScreenMode::Waiting, "GlucoCube updated", l.c_str(), "Restarting...", "");
+        dirty = false;
+        display::show(screen);
+        delay(1500);
+        ESP.restart();
+    }
+    // Nothing changed: put back what was showing.
+    if (screen.mode != modeBefore || screen.title != title) {
+        if (modeBefore == ScreenMode::Glucose) {
+            screen.mode = ScreenMode::Glucose;
+        } else {
+            showMessage(modeBefore, title, l1, l2, l3);
+        }
+    }
+    dirty = true;
+}
+#endif
 
 // After start-up: if WiFi stays down for WIFI_FALLBACK_MS, open the setup hotspot (while still
 // retrying the saved network, which the WiFi stack does by itself), so a changed router or password
@@ -523,7 +586,12 @@ void loop() {
             }
             break;
         case Phase::Running:
-            if (watchWifi()) fetchIfDue();  // no fetches while offline: they would only time out
+            if (watchWifi()) {  // no fetches while offline: they would only time out
+#if defined(GTV_AUTO_UPDATE)
+                autoUpdateIfDue();
+#endif
+                fetchIfDue();
+            }
             break;
     }
 #if !defined(ESP32)

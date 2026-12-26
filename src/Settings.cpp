@@ -102,6 +102,8 @@ void Settings::load() {
         carbPeakMin = doc["cpeak"] | carbPeakMin;
         basalSchedule = doc["sched"] | basalSchedule.c_str();
         forecast = doc["forecast"] | forecast;
+        autoUpdate = doc["autoupd"] | false;
+        updateHour = constrain((int)(doc["updhour"] | 12), -1, 23);
         staleMinutes = doc["stale"] | staleMinutes;
         units = static_cast<Units>(doc["units"] | 0);
         limits.urgentLow = doc["ulow"] | 55;
@@ -150,6 +152,8 @@ void Settings::save() const {
     doc["cpeak"] = carbPeakMin;
     doc["sched"] = basalSchedule;
     doc["forecast"] = forecast;
+    doc["autoupd"] = autoUpdate;
+    doc["updhour"] = updateHour;
     doc["stale"] = staleMinutes;
     doc["units"] = static_cast<uint8_t>(units);
     doc["ulow"] = limits.urgentLow;

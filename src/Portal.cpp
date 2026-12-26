@@ -1,5 +1,6 @@
 #include "Portal.h"
 
+#include "AutoUpdate.h"
 #include "Basal.h"
 
 #include <ArduinoJson.h>
@@ -20,6 +21,7 @@ using WebServerT = ESP8266WebServer;
 
 #include "Board.h"
 #include "Display.h"
+#include "FirmwareFile.h"
 #include "PortalHtml.h"
 #include "Schedule.h"
 #include "Settings.h"
@@ -62,6 +64,11 @@ void sendSettings() {
     doc["cpeak"] = settings.carbPeakMin;
     doc["sched"] = settings.basalSchedule;
     doc["forecast"] = settings.forecast ? 1 : 0;
+    doc["autoupd"] = settings.autoUpdate ? 1 : 0;
+    doc["updhour"] = settings.updateHour;
+#if defined(GTV_AUTO_UPDATE)
+    doc["autoupdOk"] = true;  // the clock (ESP8266) has no automatic updates yet
+#endif
     doc["stale"] = settings.staleMinutes;
     doc["units"] = static_cast<int>(settings.units);
     doc["h24"] = settings.use24h ? 1 : 0;
@@ -129,6 +136,8 @@ void save() {
         s.basalSchedule = sched;
     }
     s.forecast = intArg("forecast", s.forecast ? 1 : 0) == 1;
+    s.autoUpdate = intArg("autoupd", s.autoUpdate ? 1 : 0) == 1;
+    if (server.hasArg("updhour") && server.arg("updhour").length()) s.updateHour = constrain(intArg("updhour", 12), -1, 23);
     if (server.hasArg("stale") && server.arg("stale").length()) s.staleMinutes = constrain(intArg("stale", 15), 6, 60);
     if (s.source == DataSource::Nightscout && s.nsUrl.length() == 0) {
         server.send(400, "text/plain", "Enter the Nightscout or Gluroo URL.");
@@ -359,36 +368,7 @@ void inputs() {
 }
 #endif
 
-// Refuses a file built for the other board before anything is written: the same check the update page
-// makes in the browser. Returns why, or "" when the file looks right for this board.
-String wrongFile(const uint8_t* b, size_t n) {
-#if defined(ESP32)
-    const char* want = "glucocube-nm-tv-<version>-update.bin";
-#else
-    const char* want = "glucocube-<version>.bin.gz";
-#endif
-    if (n < 36) return "";  // too short to tell; the updater checks it
-    const bool gz = b[0] == 0x1f && b[1] == 0x8b;
-    const bool full = b[0] == 0xff;  // a complete ESP32 image starts with blank flash
-    const bool app32 = b[0] == 0xe9 && b[32] == 0x32 && b[33] == 0x54 && b[34] == 0xcd && b[35] == 0xab;
-#if defined(ESP32)
-    if (app32) return "";
-    if (full) return String("This is the complete image for the first install over USB. Use ") + want + ".";
-    if (gz || b[0] == 0xe9) return String("This file is for the Smart Weather Clock, not this NM-TV. Use ") + want + ".";
-#else
-    if (app32 || full) return String("This file is for the NM-TV, not this Smart Weather Clock. Use ") + want + ".";
-    if (gz || b[0] == 0xe9) return "";
-#endif
-    return String("This isn't a GlucoCube firmware file. Use ") + want + ".";
-}
-
 bool firstChunk = false;
-
-// Where the update page finds the newest release: latest.json and the update files, on the project
-// site (tools/make-release.sh puts them there).
-#ifndef GTV_FEED_URL
-#define GTV_FEED_URL "https://vortecguy.github.io/glucocube/firmware/"
-#endif
 
 void updateUpload() {
     if (!hotspot && settings.adminPassword.length() &&
@@ -412,7 +392,7 @@ void updateUpload() {
     } else if (up.status == UPLOAD_FILE_WRITE) {
         if (firstChunk) {
             firstChunk = false;
-            const String why = wrongFile(up.buf, up.currentSize);
+            const String why = firmware::problem(up.buf, up.currentSize);
             if (why.length()) {
                 updateError = why;
 #if defined(ESP32)
@@ -525,5 +505,6 @@ void loop() {
 void setBrightnessHook(std::function<void(int)> hook) { brightnessHook = hook; }
 
 bool restartRequested() { return restart && (int32_t)(millis() - restartAt) >= 0; }
+bool restartPending() { return restart; }
 
 }  // namespace portal

@@ -18,5 +18,6 @@ void startHotspot();
 void stopHotspot();
 void loop();
 bool restartRequested();
+bool restartPending();  // settings were saved and a restart is coming
 
 }  // namespace portal
