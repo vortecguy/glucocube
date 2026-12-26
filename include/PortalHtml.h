@@ -64,6 +64,8 @@ a{color:var(--accent)}
 <option value="CET-1CEST,M3.5.0,M10.5.0/3">Central Europe</option><option value="AEST-10AEDT,M10.1.0,M4.1.0/3">Australia Eastern</option>
 <option value="UTC0">UTC</option></select></label>
 <label>Daytime brightness <small id="brightOut"></small><input id="bright" name="bright" type="range" min="5" max="100" step="5"></label>
+<label>Screen rotation <small id="rotOut"></small><select id="rot"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></label>
+<p>Turn the picture if it shows upside down or sideways. It changes right away and is kept.</p>
 </section>
 <section><h2>Night dimming</h2>
 <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="ndim" name="ndim" value="1" style="width:auto">Dim the screen at night</label>
@@ -86,8 +88,8 @@ a{color:var(--accent)}
 <p><a href="/update">Update firmware</a> by hand at any time.</p>
 </section>
 <section><h2>Settings password</h2>
-<p>Optional. When set, this page and firmware updates ask for user <b>admin</b> and this password.</p>
-<label>New password<input id="adminpw" name="adminpw" type="password" autocomplete="new-password"><small id="adminHint"></small></label>
+<p>Optional. When set (8 to 64 characters), this page and firmware updates ask for user <b>admin</b> and this password. After a wrong password GlucoCube waits a few seconds before it checks another, and longer after several.</p>
+<label>New password<input id="adminpw" name="adminpw" type="password" autocomplete="new-password" minlength="8" maxlength="64"><small id="adminHint"></small></label>
 <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" name="adminclear" value="1" style="width:auto">Remove the settings password</label>
 </section>
 <button type="submit">Save and restart</button><p id="msg" role="status"></p>
@@ -101,6 +103,7 @@ async function load(){
   try{
     for(let h=0;h<24;h++){const o=document.createElement("option");o.value=h;o.textContent="At start-up and daily at "+String(h).padStart(2,"0")+":00 ("+((h+11)%12+1)+(h<12?" AM":" PM")+")";$("updhour").append(o)}
     const s=await (await fetch("/api/settings")).json()
+    fetch("/api/panel").then(r=>r.json()).then(p=>{$("rot").value=p.rot}).catch(()=>{})
     for(const k of ["ssid","dexuser","region","src","nsurl","treat","isf","cr","carbmin","cpeak","sched","forecast","autoupd","updhour","stale","units","h24","tz","bright","nstart","nend","nbright","ulow","low","high","uhigh"]) if(k in s) $(k).value=s[k]
     $("ndim").checked=!!s.ndim
     $("updsec").hidden=!s.autoupdOk
@@ -123,7 +126,7 @@ async function load(){
 // settings are stored when a control is released, without a restart.
 let busy=false,next=null
 function send(q){if(busy){next=q;return}busy=true
-  fetch("/api/brightness?"+q).catch(()=>{}).finally(()=>{busy=false;if(next){const n=next;next=null;send(n)}})}
+  fetch("/api/brightness?"+q,{method:"POST"}).catch(()=>{}).finally(()=>{busy=false;if(next){const n=next;next=null;send(n)}})}
 function storeBrightness(){
   send(new URLSearchParams({bright:$("bright").value,ndim:$("ndim").checked?1:0,nstart:$("nstart").value,
     nend:$("nend").value,nbright:$("nbright").value,save:1}).toString())
@@ -132,6 +135,9 @@ for(const [id,out] of [["bright","brightOut"],["nbright","nbrightOut"]]){
   $(id).addEventListener("input",()=>{$(out).textContent=$(id).value+"%";send("preview="+$(id).value)})
   $(id).addEventListener("change",storeBrightness)}
 for(const id of ["ndim","nstart","nend"]) $(id).addEventListener("change",storeBrightness)
+$("rot").addEventListener("change",async()=>{
+  const r=await fetch("/api/panel?rot="+$("rot").value+"&label=UP&hold=3000&save=1",{method:"POST"}).catch(()=>null)
+  $("msg").className=r&&r.ok?"":"err";$("msg").textContent=r&&r.ok?"Rotation saved.":"Couldn't change the rotation."})
 $("f").addEventListener("submit",async e=>{
   e.preventDefault()
   const l=["ulow","low","high","uhigh"].map(k=>+$(k).value)

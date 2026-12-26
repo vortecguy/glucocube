@@ -9,6 +9,7 @@
 #include "NightscoutParse.h"
 #include "Treatments.h"
 #include "Schedule.h"
+#include "WebGuard.h"
 
 static int failures = 0;
 #define CHECK(cond)                                                    \
@@ -328,7 +329,48 @@ static void testGlurooEnhancements() {
     CHECK(fabsf(fc.at(start, t0 + 7 * 3600) - (120 - 35)) < 4);
 }
 
+static void testWebGuard() {
+    using namespace webguard;
+    const char* ip = "192.168.4.37";
+    const char* name = "glucocube-a89868";
+    CHECK(hostIsDevice("192.168.4.37", ip, name));
+    CHECK(hostIsDevice("192.168.4.37:80", ip, name));
+    CHECK(!hostIsDevice("192.168.4.37:8080", ip, name));
+    CHECK(hostIsDevice("glucocube-a89868", ip, name));
+    CHECK(hostIsDevice("GlucoCube-A89868.local", ip, name));
+    CHECK(hostIsDevice("glucocube-a89868.lan", ip, name));
+    CHECK(hostIsDevice("glucocube-a89868.home.arpa", ip, name));
+    CHECK(!hostIsDevice("glucocube-a89868x.local", ip, name));
+    CHECK(!hostIsDevice("glucocube-a89868.", ip, name));
+    CHECK(!hostIsDevice("glucocube-a89868.evil/x", ip, name));
+    CHECK(!hostIsDevice("attacker.example", ip, name));
+    CHECK(!hostIsDevice("", ip, name));
+    CHECK(!hostIsDevice(nullptr, ip, name));
+    CHECK(!hostIsDevice("192.168.4.3", ip, name));
+
+    CHECK(originIsOwnPage(nullptr, "192.168.4.37"));  // curl and other scripts
+    CHECK(originIsOwnPage("", "192.168.4.37"));
+    CHECK(originIsOwnPage("http://192.168.4.37", "192.168.4.37"));
+    CHECK(originIsOwnPage("http://GLUCOCUBE-a89868.local", "glucocube-a89868.local"));
+    CHECK(!originIsOwnPage("http://attacker.example", "192.168.4.37"));
+    CHECK(!originIsOwnPage("https://192.168.4.37", "192.168.4.37"));
+    CHECK(!originIsOwnPage("null", "192.168.4.37"));
+    CHECK(!originIsOwnPage("http://192.168.4.37", nullptr));
+
+    CHECK(plainText("correct horse", ADMIN_PASSWORD_MIN, ADMIN_PASSWORD_MAX));
+    CHECK(!plainText("short", ADMIN_PASSWORD_MIN, ADMIN_PASSWORD_MAX));
+    CHECK(!plainText("line\nbreak!!", 1, 64));
+
+    CHECK(wrongPasswordWaitMs(0) == 0);
+    CHECK(wrongPasswordWaitMs(1) == 2000);
+    CHECK(wrongPasswordWaitMs(3) == 2000);
+    CHECK(wrongPasswordWaitMs(4) == 4000);
+    CHECK(wrongPasswordWaitMs(8) == 64000);
+    CHECK(wrongPasswordWaitMs(200) == 64000);
+}
+
 int main() {
+    testWebGuard();
     testNightWindow();
     testDates();
     testTrends();

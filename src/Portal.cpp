@@ -25,6 +25,7 @@ using WebServerT = ESP8266WebServer;
 #include "PortalHtml.h"
 #include "Schedule.h"
 #include "Settings.h"
+#include "WebGuard.h"
 
 namespace portal {
 namespace {
@@ -35,18 +36,101 @@ bool hotspot = false;
 bool restart = false;
 uint32_t restartAt = 0;
 bool updateOk = false;
+bool uploadAccepted = false;   // decided when an upload starts, so a refusal never drops part of one
+uint32_t wrongPasswordMs = 0;  // when the last wrong settings password arrived (0 = none)
+uint8_t wrongPasswords = 0;    // wrong ones in a row; forgotten after a quiet spell
+constexpr uint32_t WRONG_PASSWORD_FORGET_MS = 10 * 60 * 1000UL;
 bool panelUnsaved = false;  // a panel test changed the wiring in use without saving it
 String updateError;
 std::function<String()> status;
 std::function<void(int)> brightnessHook;
 
-// The settings password protects everything once the device is on the home network. The setup
-// hotspot is left open, as it only exists until WiFi is configured.
+// A header of this request, or "" when it has none. Check the length: the web server empties a
+// collected header between requests but can keep the previous request's characters.
+String requestHeader(const char* name) {
+    const String& v = server.header(name);
+    return v.length() ? v : String();
+}
+
+String deviceHostname() {
+#if defined(ESP32)
+    const char* n = WiFi.getHostname();
+    return n ? String(n) : String();
+#else
+    return WiFi.hostname();
+#endif
+}
+
+// Was the request sent to this device by its address or name? A web page using DNS rebinding sends
+// its own site's name, and is turned away here.
+bool addressedToUs() {
+    const String host = requestHeader("Host");
+    const String name = deviceHostname();
+    return webguard::hostIsDevice(host.c_str(), WiFi.localIP().toString().c_str(), name.c_str()) ||
+           (hotspot && webguard::hostIsDevice(host.c_str(), WiFi.softAPIP().toString().c_str(), name.c_str()));
+}
+
+// Did it come from GlucoCube's own page (or a script)? Stops other web pages, open in a browser on
+// the same network, from sending settings or firmware.
+bool fromOwnPage() {
+    return webguard::originIsOwnPage(requestHeader("Origin").c_str(), requestHeader("Host").c_str());
+}
+
+// The right password also clears the count, so earlier typing mistakes cost nothing more.
+bool passwordAccepted() {
+    if (!server.authenticate("admin", settings.adminPassword.c_str())) return false;
+    wrongPasswordMs = 0;
+    wrongPasswords = 0;
+    return true;
+}
+
+// Slows down guessing: no password is checked for a while after a wrong one, longer after several.
+bool waitingAfterWrongPassword() {
+    if (wrongPasswordMs == 0) return false;
+    const uint32_t since = millis() - wrongPasswordMs;
+    if (since >= WRONG_PASSWORD_FORGET_MS) {
+        wrongPasswordMs = 0;
+        wrongPasswords = 0;
+        return false;
+    }
+    return since < webguard::wrongPasswordWaitMs(wrongPasswords);
+}
+
+// Every page and API call goes through here. The optional settings password protects everything once
+// the device is on the home network; the setup hotspot has its own WiFi password.
 bool allowed() {
+    if (!addressedToUs()) {
+        if (hotspot) {  // a phone's captive-portal check: send it to the settings page
+            server.sendHeader("Location", String("http://") + WiFi.softAPIP().toString() + "/", true);
+            server.send(302, "text/plain", "");
+        } else {
+            server.send(403, "text/plain", "Open GlucoCube by its IP address or .local name.");
+        }
+        return false;
+    }
+    if (!fromOwnPage()) {
+        server.send(403, "text/plain", "Refused: the request came from another web page.");
+        return false;
+    }
     if (hotspot || settings.adminPassword.length() == 0) return true;
-    if (server.authenticate("admin", settings.adminPassword.c_str())) return true;
+    if (waitingAfterWrongPassword()) {
+        server.send(429, "text/plain", "Wrong password. Wait a moment and try again.");
+        return false;
+    }
+    if (passwordAccepted()) return true;
+    if (server.hasHeader("Authorization")) {
+        wrongPasswordMs = millis() | 1;
+        if (wrongPasswords < 255) wrongPasswords++;
+    }
     server.requestAuthentication(BASIC_AUTH, "GlucoCube");
     return false;
+}
+
+// Pages must not be shown inside another site's page, where it could steer clicks on them.
+void pageHeaders() {
+    server.sendHeader("X-Frame-Options", "DENY");
+    server.sendHeader("Content-Security-Policy", "frame-ancestors 'none'");
+    server.sendHeader("X-Content-Type-Options", "nosniff");
 }
 
 void sendSettings() {
@@ -164,6 +248,10 @@ void save() {
     if (server.arg("adminclear") == "1") {
         s.adminPassword = "";
     } else if (server.arg("adminpw").length()) {
+        if (!webguard::plainText(server.arg("adminpw").c_str(), webguard::ADMIN_PASSWORD_MIN, webguard::ADMIN_PASSWORD_MAX)) {
+            server.send(400, "text/plain", "The settings password needs 8 to 64 plain characters (letters, digits, spaces, punctuation).");
+            return;
+        }
         s.adminPassword = server.arg("adminpw");
     }
     settings = s;
@@ -173,8 +261,8 @@ void save() {
     restartAt = millis() + 1500;
 }
 
-// GET /api/brightness?preview=40            -> show 40% now (not saved)
-// GET /api/brightness?bright=..&ndim=..&nstart=..&nend=..&nbright=..&save=1 -> store and apply now,
+// POST /api/brightness?preview=40            -> show 40% now (not saved)
+// POST /api/brightness?bright=..&ndim=..&nstart=..&nend=..&nbright=..&save=1 -> store and apply now,
 // without a restart. Any subset of the fields may be sent.
 void brightness() {
     if (!allowed()) return;
@@ -213,11 +301,15 @@ void scan() {
 }
 
 // GET /api/panel                       -> the panel wiring in use
-// GET /api/panel?mode=3&hz=20000000...  -> try it now and draw a numbered test pattern (label=)
+// POST /api/panel?mode=3&hz=20000000... -> try it now and draw a numbered test pattern (label=)
 //                 &save=1               -> also keep it across restarts
 // Parameters: sclk mosi cs dc rst (GPIO, -1 = none), mode (0/3), hz, inv (0/1), rot (0-3), hold (ms).
 void panel() {
     if (!allowed()) return;
+    if (server.method() == HTTP_GET && server.args() > 0) {
+        server.send(405, "text/plain", "Use POST to change the panel, e.g. curl -X POST \"http://<address>/api/panel?rot=0&save=1\"");
+        return;
+    }
     PanelConfig c = settings.panel;
     bool changed = false;
     auto pin = [&](const char* name, int8_t& v) {
@@ -266,7 +358,7 @@ void panel() {
 }
 
 #if defined(ESP32) && defined(GTV_TOUCH_PIN)
-// GET /api/inputs?ms=10000 -> samples every touch channel the display does not use and the input-only
+// POST /api/inputs?ms=10000 -> samples every touch channel the display does not use and the input-only
 // pins, and reports each one's range (a touch lowers a touch value; a touch chip flips a digital pin).
 // For finding and checking the pad: call it, then tap or hold the case while it runs. Read-only;
 // blocks the device for up to 15 s.
@@ -317,7 +409,7 @@ void inputs() {
     server.send(200, "application/json", out);
 }
 #else
-// GET /api/inputs?ms=10000 -> samples the GPIOs the panel and backlight do not use, plus A0 on the
+// POST /api/inputs?ms=10000 -> samples the GPIOs the panel and backlight do not use, plus A0 on the
 // ESP8266, and reports how often each changed. For finding a touch pad or button on a clone: call
 // it, then tap or hold the case while it runs. Read-only; blocks the device for up to 15 s.
 void inputs() {
@@ -328,6 +420,9 @@ void inputs() {
     const size_t n = sizeof pins;
     int first[n], last[n], changes[n], lowMs[n];
     for (size_t i = 0; i < n; i++) {
+        const PanelConfig& p = settings.panel;
+        const int8_t pin = pins[i];
+        if (pin == p.sclk || pin == p.mosi || pin == p.cs || pin == p.dc || pin == p.rst) continue;  // in use
         pinMode(pins[i], pins[i] == 16 ? INPUT : INPUT_PULLUP);
     }
     delay(5);
@@ -371,13 +466,15 @@ void inputs() {
 bool firstChunk = false;
 
 void updateUpload() {
-    if (!hotspot && settings.adminPassword.length() &&
-        !server.authenticate("admin", settings.adminPassword.c_str())) {
-        return;  // the final handler answers with the auth request
-    }
     HTTPUpload& up = server.upload();
     if (up.status == UPLOAD_FILE_START) {
         updateOk = false;
+        uploadAccepted = addressedToUs() && fromOwnPage() &&
+                         (hotspot || settings.adminPassword.length() == 0 ||
+                          (!waitingAfterWrongPassword() && passwordAccepted()));
+    }
+    if (!uploadAccepted) return;  // the final handler answers
+    if (up.status == UPLOAD_FILE_START) {
         updateError = "";
         // As in the core's own update server: stop UDP users (mDNS, NTP) so the upload has the
         // memory, and offer the whole free space; gzip-compressed images (.bin.gz) are accepted.
@@ -413,6 +510,7 @@ void updateUpload() {
 void updateDone() {
     if (!allowed()) return;
     if (updateOk) {
+        updateOk = false;
         server.send(200, "text/plain", "ok");
         restart = true;
         restartAt = millis() + 1500;
@@ -453,10 +551,13 @@ void begin(bool setupHotspot, std::function<String()> statusJson) {
     if (started) return;
     started = true;
     server.on("/", HTTP_GET, [] {
-        if (allowed()) server.send_P(200, "text/html", PAGE_SETTINGS);
+        if (!allowed()) return;
+        pageHeaders();
+        server.send_P(200, "text/html", PAGE_SETTINGS);
     });
     server.on("/update", HTTP_GET, [] {
         if (!allowed()) return;
+        pageHeaders();
         JsonDocument b;
         b["board"] = GTV_BOARD_NAME;
         b["version"] = GLUCOCUBE_VERSION;
@@ -479,9 +580,10 @@ void begin(bool setupHotspot, std::function<String()> statusJson) {
     server.on("/api/settings", HTTP_GET, sendSettings);
     server.on("/api/save", HTTP_POST, save);
     server.on("/api/scan", HTTP_GET, scan);
-    server.on("/api/brightness", HTTP_GET, brightness);
+    server.on("/api/brightness", HTTP_POST, brightness);
     server.on("/api/panel", HTTP_GET, panel);
-    server.on("/api/inputs", HTTP_GET, inputs);
+    server.on("/api/panel", HTTP_POST, panel);
+    server.on("/api/inputs", HTTP_POST, inputs);
     server.on("/api/status", HTTP_GET, [] {
         if (allowed()) server.send(200, "application/json", status ? status() : "{}");
     });
@@ -494,6 +596,12 @@ void begin(bool setupHotspot, std::function<String()> statusJson) {
             server.send(404, "text/plain", "Not found");
         }
     });
+#if defined(ESP32)
+    static const char* headers[] = {"Host", "Origin"};
+    server.collectHeaders(headers, 2);
+#else
+    server.collectHeaders("Host", "Origin");
+#endif
     server.begin();
 }
 

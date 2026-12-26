@@ -74,13 +74,7 @@ After about 30 seconds the clock joins your WiFi, sets its clock, and shows the 
 
 ### Screen upside down
 
-GlucoCube turns the screen the right way up for these clocks by default. If yours is still upside down, open this address once:
-
-```
-http://<clock's IP>/api/panel?rot=0&save=1
-```
-
-`rot` can be 0, 1, 2 or 3 (quarter turns). The screen shows a test pattern for a few seconds, and `save=1` keeps the setting.
+GlucoCube turns the screen the right way up for these clocks by default. If yours is still upside down or sideways, change **Screen rotation** under **Display** on the settings page. The screen shows "UP" for a few seconds in the new direction, and the setting is kept.
 
 ### No buttons
 
@@ -123,7 +117,7 @@ The clock's web pages pause for up to 20 seconds while it fetches, every 5 minut
 | Pill shows **carbs only**, no estimate or forecast | The Nightscout site sends no insulin on board. The clock does not count IOB itself. |
 | **Dexcom login failed** | The username or password is wrong, or it's a Follow account. Fix it in the settings. The clock stops trying until the settings change, so it can't lock the account. |
 | **Can't join WiFi** or **WiFi lost** | After 3 minutes without WiFi, the clock opens the **GlucoCube-Setup** hotspot again while it keeps retrying. Join it to fix the WiFi settings. It closes by itself when WiFi comes back. |
-| Backlight on, screen blank | The panel needs different SPI settings. Try `http://<clock's IP>/api/panel?mode=3&label=1`, or `mode=0`, and watch for a numbered test pattern. Add `&save=1` to the one that works. |
+| Backlight on, screen blank | The panel needs different SPI settings. From a computer on the same WiFi, run `curl -X POST "http://<clock's IP>/api/panel?mode=3&label=1"`, or `mode=0`, and watch for a numbered test pattern. Add `&save=1` to the one that works (and `-u admin` if you set a settings password). |
 | Colours look wrong in a photo | Phone cameras often blow out this screen: red can photograph as orange and dark green as bright green. Judge the colours by eye. |
 
 ## Recovery
