@@ -77,7 +77,7 @@ The settings page has a daytime brightness and an optional night dimming schedul
 
 - 2.4 GHz WiFi, and one of:
 - **Dexcom Share:** a Dexcom G6, G7 or ONE+ with **Share turned on** in the Dexcom app and at least one follower invited, plus the **sensor wearer's own Dexcom account** login (the one used in their Dexcom app). Follow app logins do not work.
-- **Nightscout or Gluroo:** the site URL and an access token. In Gluroo: Menu > Settings > Global Connect (Nightscout). A Nightscout on your home network can use plain `http://`.
+- **Nightscout, Nocturne or Gluroo:** the site URL and an access token. In Gluroo: Menu > Settings > Global Connect (Nightscout). Nocturne's API tokens (they start with `noc_`) are sent the way Nocturne expects. A Nightscout on your home network can use plain `http://`.
 
 ## Installing
 

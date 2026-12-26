@@ -2,6 +2,7 @@
 
 #include "AutoUpdate.h"
 #include "Basal.h"
+#include "NightscoutParse.h"
 
 #include <ArduinoJson.h>
 #include <DNSServer.h>
@@ -200,7 +201,15 @@ void save() {
     s.source = intArg("src", 0) == 1 ? DataSource::Nightscout : DataSource::Dexcom;
     s.nsUrl = server.arg("nsurl");
     s.nsUrl.trim();
-    if (server.arg("nstoken").length()) s.nsToken = server.arg("nstoken");
+    if (server.arg("nstoken").length()) {
+        String token = server.arg("nstoken");
+        token.trim();
+        if (!nightscout::tokenValid(token.c_str())) {
+            server.send(400, "text/plain", "The token has characters a token can't have (such as spaces), or is too long.");
+            return;
+        }
+        s.nsToken = token;
+    }
     if (server.arg("nstokenclear") == "1") s.nsToken = "";
     s.showTreatments = intArg("treat", 1) == 1;
     if (server.hasArg("isf") && server.arg("isf").length()) s.isf = constrain(intArg("isf", s.isf), 0, 400);
@@ -224,7 +233,7 @@ void save() {
     if (server.hasArg("updhour") && server.arg("updhour").length()) s.updateHour = constrain(intArg("updhour", 12), -1, 23);
     if (server.hasArg("stale") && server.arg("stale").length()) s.staleMinutes = constrain(intArg("stale", 15), 6, 60);
     if (s.source == DataSource::Nightscout && s.nsUrl.length() == 0) {
-        server.send(400, "text/plain", "Enter the Nightscout or Gluroo URL.");
+        server.send(400, "text/plain", "Enter the Nightscout, Nocturne or Gluroo URL.");
         return;
     }
     s.units = intArg("units", 0) == 1 ? Units::MmolL : Units::MgDl;

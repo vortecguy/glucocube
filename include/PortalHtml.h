@@ -29,12 +29,12 @@ a{color:var(--accent)}
 <label>Password<input id="wifipw" name="wifipw" type="password" autocomplete="new-password"><small id="wifipwHint"></small></label>
 </section>
 <section><h2>Glucose source</h2>
-<label>Read glucose from<select id="src" name="src" onchange="srcChanged()"><option value="0">Dexcom Share</option><option value="1">Nightscout or Gluroo (adds boluses and carbs)</option></select></label>
+<label>Read glucose from<select id="src" name="src" onchange="srcChanged()"><option value="0">Dexcom Share</option><option value="1">Nightscout, Nocturne or Gluroo (adds boluses and carbs)</option></select></label>
 </section>
 <section id="nsSection"><h2>Nightscout / Gluroo</h2>
 <p>For Gluroo, open Gluroo &gt; Menu &gt; Settings &gt; Global Connect (Nightscout) and copy the URL and the API secret token.</p>
 <label>URL<input id="nsurl" name="nsurl" placeholder="https://abc123.ns.gluroo.com" autocomplete="off"></label>
-<label>Token or API secret<input id="nstoken" name="nstoken" type="password" autocomplete="new-password"><small id="nstokenHint"></small></label>
+<label>Token or API secret <small>(Nocturne: its noc_ token)</small><input id="nstoken" name="nstoken" type="password" autocomplete="new-password"><small id="nstokenHint"></small></label>
 <label>Boluses, carbs and IOB<select id="treat" name="treat"><option value="1">Show</option><option value="0">Hide</option></select></label>
 <small>IOB is Gluroo's own figure, so the insulin duration is set in Gluroo, not here. A Nightscout site without IOB shows active carbs only. Dose from your pump's own IOB.</small>
 <h2>Carbs, insulin and forecast</h2>

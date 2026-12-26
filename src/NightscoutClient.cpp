@@ -81,8 +81,9 @@ Result open(const Settings& s, const char* step, const String& path, Request& re
     diag = Diag();
     diag.step = step;
     const String token = tokenParam(s);
+    const bool bearer = tokenIsNocturne(token.c_str());
     String url = baseUrl(s) + path;
-    if (token.length()) url += String(path.indexOf('?') >= 0 ? "&" : "?") + "token=" + token;
+    if (token.length() && !bearer) url += String(path.indexOf('?') >= 0 ? "&" : "?") + "token=" + token;
 
     // https for Gluroo and hosted sites; plain http for a Nightscout on the home network.
     const bool tls = url.startsWith("https://");
@@ -127,7 +128,11 @@ Result open(const Settings& s, const char* step, const String& path, Request& re
     if (!(tls ? http.begin(req.secure, url) : http.begin(req.plain, url))) return Result::NetworkError;
     http.addHeader("Accept", "application/json");
     http.addHeader("User-Agent", "GlucoCube/" GLUCOCUBE_VERSION);
-    if (token.length()) http.addHeader("api-secret", sha1(token));  // Nightscout's API_SECRET style
+    if (bearer) {
+        http.addHeader("Authorization", String("Bearer ") + token);  // Nocturne
+    } else if (token.length()) {
+        http.addHeader("api-secret", sha1(token));  // Nightscout's API_SECRET style
+    }
     const int status = http.GET();
     diag.heapDuring = ESP.getFreeHeap();  // with the TLS session open: the real headroom
     diag.httpStatus = status;

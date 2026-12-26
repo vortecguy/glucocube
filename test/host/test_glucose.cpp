@@ -329,6 +329,23 @@ static void testGlurooEnhancements() {
     CHECK(fabsf(fc.at(start, t0 + 7 * 3600) - (120 - 35)) < 4);
 }
 
+static void testTokens() {
+    CHECK(nightscout::tokenValid("glucocube-1a2b3c4d5e6f"));
+    CHECK(nightscout::tokenValid("noc_abc.DEF_123"));
+    CHECK(!nightscout::tokenValid(""));
+    CHECK(!nightscout::tokenValid("has space"));
+    CHECK(!nightscout::tokenValid("line\r\nX-Evil: 1"));
+    char longTok[202];
+    memset(longTok, 'a', 201);
+    longTok[201] = '\0';
+    CHECK(!nightscout::tokenValid(longTok));
+    longTok[200] = '\0';
+    CHECK(nightscout::tokenValid(longTok));  // 200 characters: the most allowed
+    CHECK(nightscout::tokenIsNocturne("noc_abc"));
+    CHECK(!nightscout::tokenIsNocturne("glucocube-abc"));
+    CHECK(!nightscout::tokenIsNocturne(nullptr));
+}
+
 static void testWebGuard() {
     using namespace webguard;
     const char* ip = "192.168.4.37";
@@ -371,6 +388,7 @@ static void testWebGuard() {
 
 int main() {
     testWebGuard();
+    testTokens();
     testNightWindow();
     testDates();
     testTrends();

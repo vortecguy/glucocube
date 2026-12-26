@@ -10,6 +10,21 @@
 
 namespace nightscout {
 
+// A token goes out in an HTTP header and the URL: printable ASCII with no spaces, at most 200
+// characters, so it can never add a header or a line of its own.
+inline bool tokenValid(const char* token) {
+    if (token == nullptr) return false;
+    size_t n = 0;
+    for (; token[n] != '\0'; n++) {
+        if (n >= 200 || token[n] < 33 || token[n] > 126) return false;
+    }
+    return n > 0;
+}
+
+// Nocturne's API tokens start with "noc_" and go in "Authorization: Bearer". Nightscout reads that
+// header as a signed login and refuses other tokens there, so they keep the token= and api-secret way.
+inline bool tokenIsNocturne(const char* token) { return token != nullptr && strncmp(token, "noc_", 4) == 0; }
+
 // Nightscout spells two trends differently from Dexcom Share.
 inline Trend trendFromDirection(const char* d) {
     if (d == nullptr) return Trend::None;
