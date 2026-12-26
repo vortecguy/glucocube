@@ -174,7 +174,9 @@ The wiring diagram, the test checklist and the full recovery playbook are in [do
 
 - Pin map and stock-firmware notes from [smartclock-oss](https://github.com/michaeldale/smartclock-oss) and [smalltv-mod](https://github.com/giovi321/smalltv-mod).
 - Inspired by [Nightscout Clock](https://github.com/ktomy/nightscout-clock) for the Ulanzi TC001.
-- Built with Adafruit GFX, Adafruit ST7789, U8g2 for Adafruit GFX and ArduinoJson, on the ESP8266 and ESP32 Arduino cores. Their copyrights and licenses, and those of the fonts, are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Security and reliability work adapted from David Cintron's fork, [loudestnoise/glucocube](https://github.com/loudestnoise/glucocube), with fixes by Ben Derr: the setup hotspot's own password and QR code, refusing requests from other web pages, the wait after a wrong settings password, token checks, Nocturne tokens, Erase all settings, WiFi rejoining and ignoring readings from the future.
+- Developed with Claude (Anthropic) as a coding assistant.
+- Built with Adafruit GFX, Adafruit ST7789, U8g2 for Adafruit GFX, ArduinoJson and QRCode, on the ESP8266 and ESP32 Arduino cores. Their copyrights and licenses, and those of the fonts, are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## License
 
