@@ -341,6 +341,22 @@ static void testGlurooEnhancements() {
     in.now = t0 + 3600;
     fc.prepare(in);
     CHECK(fabsf(fc.at(start, t0 + 7 * 3600) - (120 - 35)) < 4);
+    // With Gluroo's IOB the extra basal is already in that figure: it must not be counted again. What
+    // is left of the extra 1 u (by the model's own curve) is the IOB; BG falls by IOB x CF, as est says.
+    float extraLeft = 0;
+    for (int k = 0; k < 12; k++) extraLeft += insulinRemaining(60 - (k * 5 + 2.5f), Forecast::DIA_MIN, Forecast::PEAK_MIN) / 12;
+    in.haveIob = true;
+    in.iobCenti = (int)lroundf(extraLeft * 100);
+    fc.prepare(in);
+    const Reading atNow{t0 + 3600, 120, Trend::Flat};
+    CHECK(fabsf(fc.at(atNow, t0 + 7 * 3600) - (120 - extraLeft * 35)) < 3);
+    // The past is drawn from the basal as delivered, with or without Gluroo's IOB.
+    const float pastWithIob = fc.insulinActivity(t0 + 3000);
+    in.haveIob = false;
+    fc.prepare(in);
+    CHECK(pastWithIob > 0.1f && fabsf(fc.insulinActivity(t0 + 3000) - pastWithIob) < 1e-4f);
+    in.haveIob = false;
+    in.iobCenti = 0;
 }
 
 static void testTokens() {

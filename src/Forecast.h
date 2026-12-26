@@ -86,8 +86,8 @@ public:
         return (left0 - left1) * 6.0f;
     }
 
-    // Insulin acting at `t` (u/h): boluses plus basal delivered above or below the schedule. Up to now the
-    // boluses as logged; after now scaled to Gluroo's IOB.
+    // Insulin acting at `t` (u/h): boluses plus basal delivered above or below the schedule. Up to now as
+    // logged; after now, with Gluroo's IOB, that figure alone (it holds both), shaped like the boluses.
     float insulinActivity(int64_t t) const {
         float total = 0;
         const bool future = t > in_.now;
@@ -101,7 +101,11 @@ public:
             total += future ? bolus * scale_ : bolus;
         }
         if (future && extraUnits_ != 0) total += extraUnits_ * rate((t - in_.now) / 60.0f);
-        if (in_.schedCenti != nullptr && in_.basals != nullptr && !in_.basals->empty()) {
+        // Basal above or below the schedule. After now, with Gluroo's IOB, it is already in that figure
+        // (IOB is net of basal: held-back basal makes it negative), carried by scale_ / extraUnits_:
+        // adding it again would count it twice.
+        const bool basalInIob = future && in_.haveIob;
+        if (!basalInIob && in_.schedCenti != nullptr && in_.basals != nullptr && !in_.basals->empty()) {
             for (int k = 0; k < KERNEL_N; k++) {  // 5-minute basal steps over the action time
                 const int64_t tau = t - (int64_t)(k * 5 * 60 + 150);
                 if (tau > in_.now) continue;  // the future: the schedule is assumed
