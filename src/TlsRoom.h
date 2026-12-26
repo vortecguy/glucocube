@@ -7,6 +7,9 @@
 #if !defined(ESP32)
 
 #include <Arduino.h>
+#if defined(MMU_IRAM_HEAP)
+#include <umm_malloc/umm_heap_select.h>
+#endif
 
 extern void* umm_last_fail_alloc_addr;
 extern int umm_last_fail_alloc_size;
@@ -21,6 +24,19 @@ constexpr size_t X509_CONTEXT = 3064 + 16;
 // had 3.6 KB and more free with everything open.
 constexpr size_t MARGIN = 2048;
 
+// A TLS buffer goes where BearSSL puts it: in the IRAM heap when there is one and it has room (see
+// WiFiClientSecureCtx::_alloc_iobuf), else in the main heap.
+inline void* allocBuffer(size_t size) {
+#if defined(MMU_IRAM_HEAP)
+    {
+        HeapSelectIram iram;
+        if (void* p = malloc(size)) return p;
+    }
+    HeapSelectDram dram;
+#endif
+    return malloc(size);
+}
+
 // Makes the allocations a connection with these buffer sizes makes, in the same order, and frees them.
 // True when all of them fit with MARGIN to spare.
 inline bool fits(size_t inBuffer, size_t outBuffer) {
@@ -28,8 +44,8 @@ inline bool fits(size_t inBuffer, size_t outBuffer) {
     void* const lastFailAddr = umm_last_fail_alloc_addr;
     const int lastFailSize = umm_last_fail_alloc_size;
     void* a = malloc(CLIENT_CONTEXT);
-    void* b = a ? malloc(inBuffer) : nullptr;
-    void* c = b ? malloc(outBuffer) : nullptr;
+    void* b = a ? allocBuffer(inBuffer) : nullptr;
+    void* c = b ? allocBuffer(outBuffer) : nullptr;
     void* d = c ? malloc(X509_CONTEXT) : nullptr;
     const bool ok = d != nullptr && ESP.getFreeHeap() >= MARGIN;
     free(d);

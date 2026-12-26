@@ -59,7 +59,11 @@ Response post(const Settings& s, const char* step, const String& path, const Str
     const uint32_t full = 16384 + 325, small = 6144 + 325;
     diag.heapBefore = ESP.getFreeHeap();
     diag.maxBlockBefore = ESP.getMaxFreeBlockSize();
+#if defined(MMU_IRAM_HEAP)
+    const bool roomy = true;  // the buffers go in the IRAM heap; tlsroom::fits checks both heaps
+#else
     const bool roomy = diag.maxBlockBefore > full + 2048 && diag.heapBefore > full + 14000;
+#endif
     // As for Nightscout: never start a connection BearSSL would abort for lack of memory.
     diag.tlsBuffer = roomy && tlsroom::fits(full, 1024) ? full : tlsroom::fits(small, 1024) ? small : 0;
     if (diag.tlsBuffer == 0) return res;  // status 0: a network error, tried again later

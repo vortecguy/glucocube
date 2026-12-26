@@ -16,6 +16,9 @@
 #include <ESP8266WiFi.h>
 #include <ESP8266mDNS.h>
 #include <StackThunk.h>
+#if defined(MMU_IRAM_HEAP)
+#include <umm_malloc/umm_heap_select.h>
+#endif
 #endif
 
 #include "AutoUpdate.h"
@@ -212,6 +215,16 @@ String statusJson() {
     }
     doc["brightnessNow"] = appliedBrightness;
     doc["freeHeap"] = ESP.getFreeHeap();
+#if defined(MMU_IRAM_HEAP)
+    {
+        HeapSelectIram iram;  // the second heap, in spare IRAM: BearSSL's buffers go here first
+        doc["iramFree"] = ESP.getFreeHeap();
+        doc["iramMaxBlock"] = ESP.getMaxFreeBlockSize();
+    }
+#endif
+#if !defined(ESP32)
+    doc["wifiSleep"] = (int)WiFi.getSleepMode();
+#endif
 #if defined(ESP32)
     doc["maxBlock"] = ESP.getMaxAllocHeap();
     doc["resetReason"] = (int)esp_reset_reason();
@@ -599,6 +612,9 @@ void setup() {
     // BearSSL's own 6 KB stack, taken now while the heap is in one piece and kept: otherwise every
     // fetch takes and frees it, which splits the heap, and the core aborts when it can't get it.
     stack_thunk_add_ref();
+    // The default modem sleep wakes the radio only at the router's beacons, so replies to the web page
+    // and TCP acknowledgements wait, and their buffers stay in the heap longer. The clock runs on USB.
+    WiFi.setSleepMode(WIFI_NONE_SLEEP);
 #endif
     WiFi.persistent(false);  // the ESP32 would keep its own copy of the WiFi password in flash
     settings.load();
