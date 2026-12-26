@@ -10,6 +10,7 @@
 #include "Treatments.h"
 #include "Schedule.h"
 #include "WebGuard.h"
+#include "Hotspot.h"
 
 static int failures = 0;
 #define CHECK(cond)                                                    \
@@ -357,6 +358,24 @@ static void testTokens() {
     CHECK(!nightscout::tokenIsNocturne(nullptr));
 }
 
+static void testHotspot() {
+    char pw[hotspot::PASSWORD_LENGTH + 1];
+    uint8_t n = 0;
+    hotspot::makePassword(pw, [&] { return n++; });
+    CHECK(strlen(pw) == 12 && hotspot::passwordValid(pw));
+    for (const char* c = pw; *c; c++) CHECK(strchr("0o1li", *c) == nullptr);
+    CHECK(!hotspot::passwordValid("short"));
+    CHECK(!hotspot::passwordValid("seventeen-chars!!"));
+    CHECK(hotspot::passwordValid("sixteen-chars!!!"));
+    char qr[96];
+    CHECK(hotspot::wifiQrText("GlucoCube-Setup", "k7mx3hq9tdwa", qr, sizeof qr));
+    CHECK(strcmp(qr, "WIFI:T:WPA;S:GlucoCube-Setup;P:k7mx3hq9tdwa;;") == 0);
+    CHECK(hotspot::wifiQrText("a;b", "p:w\\x", qr, sizeof qr));
+    CHECK(strcmp(qr, "WIFI:T:WPA;S:a\\;b;P:p\\:w\\\\x;;") == 0);
+    char tiny[10];
+    CHECK(!hotspot::wifiQrText("GlucoCube-Setup", "k7mx3hq9tdwa", tiny, sizeof tiny) && tiny[0] == '\0');
+}
+
 static void testWebGuard() {
     using namespace webguard;
     const char* ip = "192.168.4.37";
@@ -400,6 +419,7 @@ static void testWebGuard() {
 int main() {
     testWebGuard();
     testTokens();
+    testHotspot();
     testNightWindow();
     testDates();
     testTrends();

@@ -53,9 +53,9 @@ On a Mac the port is like `/dev/cu.usbserial-1430`; on Windows, `COM3`.
 
 On its first start, GlucoCube opens a setup hotspot and shows how to join it:
 
-![GlucoCube's first-start screen: join GlucoCube-Setup and open 192.168.4.1](screens/09-setup.png)
+![GlucoCube's first-start screen: a QR code to join GlucoCube-Setup, its password, and 192.168.4.1](screens/09-setup.png)
 
-1. On a phone, join the WiFi network **GlucoCube-Setup**. The settings page usually opens by itself. If it doesn't, open `http://192.168.4.1`.
+1. Point your phone's camera at the QR code on the screen and tap the WiFi prompt, or join the WiFi network **GlucoCube-Setup** with the password shown under the code. Each GlucoCube makes its own password. The settings page usually opens by itself. If it doesn't, open `http://192.168.4.1`.
 2. Choose your WiFi network and enter its password.
 3. Choose the glucose source and enter the Dexcom Share login, or the Nightscout/Gluroo URL and token. For Nightscout/Gluroo, also enter your correction factor, carb ratio, carb absorption time and scheduled basal. **Enter your own**: the defaults are one person's pump profile.
 4. Choose units, clock format, time zone, brightness and glucose limits, then tap **Save and restart**.

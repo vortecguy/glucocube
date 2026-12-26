@@ -227,7 +227,7 @@ footer { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-to
     <ol class="steps">
       <li><h3>Plug in</h3><p>A USB-C data cable from the NM-TV to a computer with Chrome or Edge.</p></li>
       <li><h3>Flash from the browser</h3><p>In Espressif's <a href="https://espressif.github.io/esptool-js/">browser flasher</a> at 115200 baud: Erase Flash, then <code>glucocube-nm-tv-__VERSION__.bin</code> at address <code>0x0</code>.</p></li>
-      <li><h3>Set it up</h3><p>Join the <b>GlucoCube-Setup</b> WiFi on your phone, enter your WiFi and your Dexcom Share or Nightscout/Gluroo details, and save. Later versions install over WiFi.</p></li>
+      <li><h3>Set it up</h3><p>Scan the QR code on the screen to join the <b>GlucoCube-Setup</b> WiFi, enter your WiFi and your Dexcom Share or Nightscout/Gluroo details, and save. Later versions install over WiFi.</p></li>
     </ol>
     <p class="hint">The <a href="__REPO_URL__/blob/main/docs/INSTALL-NM-TV.md">NM-TV install guide</a> has every step, with an esptool command line as well.</p>
   </section>
@@ -237,7 +237,7 @@ footer { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-to
     <ol class="steps">
       <li><h3>Check the clock</h3><p>Open <code>http://&lt;clock's address&gt;/update</code>. The stock firmware shows an ElegantOTA page with an ESP8266 badge.</p></li>
       <li><h3>Upload GlucoCube</h3><p>Pick <code>glucocube-__VERSION__.bin.gz</code> from the <a href="__REPO_URL__/releases/latest">latest release</a>. It installs in about 15 seconds.</p></li>
-      <li><h3>Set it up</h3><p>Join the <b>GlucoCube-Setup</b> WiFi on your phone, enter your WiFi and either your Dexcom Share login or your Nightscout/Gluroo URL and token, and save.</p></li>
+      <li><h3>Set it up</h3><p>Scan the QR code on the screen to join the <b>GlucoCube-Setup</b> WiFi, enter your WiFi and either your Dexcom Share login or your Nightscout/Gluroo URL and token, and save.</p></li>
     </ol>
     <p class="hint">The <a href="__REPO_URL__/blob/main/docs/INSTALL-SMART-WEATHER-CLOCK.md">clock install guide</a> has screenshots of every step. The stock firmware can't be restored unless you back it up over serial first.</p>
   </section>

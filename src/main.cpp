@@ -18,6 +18,7 @@
 #endif
 
 #include "AutoUpdate.h"
+#include "Hotspot.h"
 #include "Board.h"
 #include "DexcomClient.h"
 #include "NightscoutClient.h"
@@ -235,14 +236,26 @@ void showMessage(ScreenMode mode, const char* title, const char* l1, const char*
     screen.line1 = l1;
     screen.line2 = l2;
     screen.line3 = l3;
+    screen.qr = "";
     dirty = true;
+}
+
+// A screen for joining the setup hotspot: a QR code a phone's camera reads, then the network name,
+// its password and the address to open, for joining by hand. Call after portal::begin(true, ...),
+// which makes the password.
+void showHotspot(ScreenMode mode, const char* title, const char* firstLine) {
+    static char qr[96];
+    static String pw;
+    pw = settings.hotspotPassword;
+    if (!hotspot::wifiQrText(portal::SETUP_SSID, pw.c_str(), qr, sizeof qr)) qr[0] = '\0';
+    showMessage(mode, title, firstLine, pw.c_str(), "then open http://192.168.4.1");
+    screen.qr = qr;
 }
 
 void startSetup() {
     phase = Phase::Setup;
     portal::begin(true, statusJson);
-    showMessage(ScreenMode::Setup, "Welcome to GlucoCube", "On your phone, join WiFi", "\"GlucoCube-Setup\" and open",
-                "http://192.168.4.1");
+    showHotspot(ScreenMode::Setup, "Welcome to GlucoCube", "Scan, or join GlucoCube-Setup:");
 }
 
 void startWifi() {
@@ -408,8 +421,7 @@ bool watchWifi() {
         lostHotspotOpen = true;
         portal::begin(true, statusJson);
         line1Text = String("Lost ") + settings.wifiSsid;
-        showMessage(ScreenMode::Error, "WiFi lost", line1Text.c_str(), "Fix it: join \"GlucoCube-Setup\"",
-                    "http://192.168.4.1");
+        showHotspot(ScreenMode::Error, "WiFi lost: fix it here", "Scan, or join GlucoCube-Setup:");
     }
     return false;
 }
@@ -451,6 +463,7 @@ void updateClockFields() {
 }
 
 uint8_t scheduledBrightness() {
+    if (*screen.qr) return settings.brightness < 50 ? 50 : settings.brightness;  // keep a code readable
     if (settings.nightDim && screen.clockValid &&
         inDailyWindow(screen.hour * 60 + screen.minute, settings.nightStart, settings.nightEnd)) {
         return settings.nightBrightness;
@@ -588,8 +601,7 @@ void loop() {
                 fallbackShown = true;
                 // Keep trying the saved network, and open the hotspot so the settings can be fixed.
                 portal::begin(true, statusJson);
-                showMessage(ScreenMode::Error, "Can't join WiFi", line1Text.c_str(), "Fix it: join \"GlucoCube-Setup\"",
-                            "http://192.168.4.1");
+                showHotspot(ScreenMode::Error, "Can't join WiFi: fix it here", "Scan, or join GlucoCube-Setup:");
             }
             break;
         case Phase::WaitingForClock:

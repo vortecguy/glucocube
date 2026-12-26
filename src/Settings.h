@@ -55,6 +55,7 @@ struct Settings {
     uint8_t nightBrightness = 10;
     // Optional password for the settings and update pages once the device is on your WiFi.
     String adminPassword;
+    String hotspotPassword;  // WiFi password of the setup hotspot; made at random when it first opens
     PanelConfig panel;        // filled from Board.h in load() unless saved
 
     bool hasWifi() const { return wifiSsid.length() > 0; }

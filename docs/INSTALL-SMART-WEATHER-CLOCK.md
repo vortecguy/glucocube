@@ -44,9 +44,9 @@ The clock restarts into GlucoCube. It leaves your WiFi for now, because GlucoCub
 
 The screen shows **Welcome to GlucoCube**:
 
-![The GlucoCube setup screen: join the GlucoCube-Setup WiFi and open http://192.168.4.1](screens/09-setup.png)
+![The GlucoCube setup screen: a QR code to join the GlucoCube-Setup WiFi, its password, and http://192.168.4.1](screens/09-setup.png)
 
-1. On your phone, join the WiFi network **GlucoCube-Setup**. The settings page usually opens by itself. If it doesn't, open `http://192.168.4.1`.
+1. Point your phone's camera at the QR code on the screen and tap the WiFi prompt, or join the WiFi network **GlucoCube-Setup** with the password shown under the code. Each GlucoCube makes its own password. The settings page usually opens by itself. If it doesn't, open `http://192.168.4.1`.
 2. Choose your WiFi network and enter its password.
 3. Choose the glucose source:
    - **Dexcom Share:** enter the sensor wearer's Dexcom login and choose the account region.

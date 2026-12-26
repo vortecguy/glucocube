@@ -114,6 +114,7 @@ void Settings::load() {
         timezone = doc["tz"] | timezone.c_str();
         brightness = doc["bright"] | 80;
         adminPassword = doc["adminpw"] | "";
+        hotspotPassword = doc["appw"] | "";
         nightDim = doc["ndim"] | false;
         nightStart = doc["nstart"] | 22 * 60;
         nightEnd = doc["nend"] | 6 * 60;
@@ -164,6 +165,7 @@ void Settings::save() const {
     doc["tz"] = timezone;
     doc["bright"] = brightness;
     doc["adminpw"] = adminPassword;
+    doc["appw"] = hotspotPassword;
     doc["ndim"] = nightDim;
     doc["nstart"] = nightStart;
     doc["nend"] = nightEnd;

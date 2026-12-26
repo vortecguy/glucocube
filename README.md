@@ -100,7 +100,7 @@ Before you start on the Smart Weather Clock:
 
 ## Setting up
 
-1. On a phone, join the WiFi network **GlucoCube-Setup**. The settings page usually opens by itself. If it doesn't, open `http://192.168.4.1`.
+1. Point your phone's camera at the QR code on the screen and tap the WiFi prompt, or join the WiFi network **GlucoCube-Setup** with the password shown under the code. Each GlucoCube makes its own password. The settings page usually opens by itself. If it doesn't, open `http://192.168.4.1`.
 2. Choose your WiFi network and enter its password.
 3. Choose the glucose source. For Dexcom Share, enter the login and pick the account region (United States, or outside). For Nightscout or Gluroo, enter the URL and token, then your correction factor, carb ratio, carb absorption time and scheduled basal.
 4. Choose units, clock format, time zone, brightness, glucose limits and when a reading counts as stale, then tap **Save and restart**.

@@ -23,6 +23,7 @@ using WebServerT = ESP8266WebServer;
 #include "Board.h"
 #include "Display.h"
 #include "FirmwareFile.h"
+#include "Hotspot.h"
 #include "PortalHtml.h"
 #include "Schedule.h"
 #include "Settings.h"
@@ -270,6 +271,13 @@ void save() {
         return;
     }
     s.limits = l;
+    if (server.arg("appw").length()) {
+        if (!hotspot::passwordValid(server.arg("appw").c_str())) {
+            server.send(400, "text/plain", "The setup hotspot password needs 8 to 16 plain characters.");
+            return;
+        }
+        s.hotspotPassword = server.arg("appw");
+    }
     if (server.arg("adminclear") == "1") {
         s.adminPassword = "";
     } else if (server.arg("adminpw").length()) {
@@ -569,7 +577,22 @@ void startHotspot() {
     if (hotspot) return;
     hotspot = true;
     WiFi.mode(WIFI_AP_STA);
-    WiFi.softAP(SETUP_SSID);
+    // Made here, with the radio on, when the chip's random numbers are at their best.
+    if (!hotspot::passwordValid(settings.hotspotPassword.c_str())) {
+        char own[hotspot::PASSWORD_LENGTH + 1];
+#if defined(ESP32)
+        hotspot::makePassword(own, [] { return (uint8_t)esp_random(); });
+#else
+        hotspot::makePassword(own, [] { return (uint8_t)ESP.random(); });
+#endif
+        settings.hotspotPassword = own;
+        // Add it to what is stored: the settings in use may hold an unsaved panel test or brightness.
+        Settings stored;
+        stored.load();
+        stored.hotspotPassword = own;
+        stored.save();
+    }
+    WiFi.softAP(SETUP_SSID, settings.hotspotPassword.c_str());
     dns.start(53, "*", WiFi.softAPIP());
 }
 

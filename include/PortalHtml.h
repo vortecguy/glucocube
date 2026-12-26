@@ -20,6 +20,11 @@ button{font:600 1rem system-ui,sans-serif;border:0;border-radius:8px;padding:12p
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 #status{font-size:.9rem;color:var(--muted)}#msg{font-weight:600}#msg.err{color:var(--warn)}
 a{color:var(--accent)}
+h3{font-size:.95rem;margin:4px 0 0}
+.pick{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:12px;cursor:pointer}
+.pick input{width:22px;height:22px;margin:0;accent-color:var(--accent);flex:none}
+.pick span{display:grid;gap:2px}.pick:has(input:checked){border-color:var(--accent)}
+.more{display:grid;gap:12px;margin:-4px 0 4px 10px;padding:4px 0 4px 16px;border-left:3px solid var(--accent)}
 </style></head><body><main>
 <header><h1>GlucoCube</h1><p id="status">Loading…</p></header>
 <form id="f">
@@ -27,17 +32,25 @@ a{color:var(--accent)}
 <label>Network name<input id="ssid" name="ssid" list="nets" autocomplete="off" required><datalist id="nets"></datalist>
 <small>2.4 GHz networks only.</small></label>
 <label>Password<input id="wifipw" name="wifipw" type="password" autocomplete="new-password"><small id="wifipwHint"></small></label>
+<label>Setup hotspot password <small>(optional)</small><input id="appw" name="appw" type="password" autocomplete="new-password" minlength="8" maxlength="16"><small>The GlucoCube-Setup WiFi opens when GlucoCube can't join your network, with its password and a QR code on the screen. It gets a random one; enter 8 to 16 characters to choose your own, or leave empty to keep it.</small></label>
 </section>
 <section><h2>Glucose source</h2>
-<label>Read glucose from<select id="src" name="src" onchange="srcChanged()"><option value="0">Dexcom Share</option><option value="1">Nightscout, Nocturne or Gluroo (adds boluses and carbs)</option></select></label>
-</section>
-<section id="nsSection"><h2>Nightscout / Gluroo</h2>
+<p>Tick where GlucoCube reads glucose from. Its questions open below it.</p>
+<label class="pick"><input type="radio" name="src" value="0" id="src0" onchange="srcChanged()"><span>Dexcom Share<small>Value, trend and graph</small></span></label>
+<div id="dexSection" class="more">
+<p>Use the Dexcom account of the person wearing the sensor (the login in their Dexcom G6/G7 app), not a Follow account. Share must be on in their app.</p>
+<label>Username, email or phone<input id="dexuser" name="dexuser" autocomplete="off"></label>
+<label>Password<input id="dexpw" name="dexpw" type="password" autocomplete="new-password"><small id="dexpwHint"></small></label>
+<label>Account region<select id="region" name="region"><option value="0">United States</option><option value="1">Outside the United States</option></select></label>
+</div>
+<label class="pick"><input type="radio" name="src" value="1" id="src1" onchange="srcChanged()"><span>Nightscout, Nocturne or Gluroo<small>Adds boluses, carbs, IOB and the forecast</small></span></label>
+<div id="nsSection" class="more">
 <p>For Gluroo, open Gluroo &gt; Menu &gt; Settings &gt; Global Connect (Nightscout) and copy the URL and the API secret token.</p>
 <label>URL<input id="nsurl" name="nsurl" placeholder="https://abc123.ns.gluroo.com" autocomplete="off"></label>
 <label>Token or API secret <small>(Nocturne: its noc_ token)</small><input id="nstoken" name="nstoken" type="password" autocomplete="new-password"><small id="nstokenHint"></small></label>
 <label>Boluses, carbs and IOB<select id="treat" name="treat"><option value="1">Show</option><option value="0">Hide</option></select></label>
 <small>IOB is Gluroo's own figure, so the insulin duration is set in Gluroo, not here. A Nightscout site without IOB shows active carbs only. Dose from your pump's own IOB.</small>
-<h2>Carbs, insulin and forecast</h2>
+<h3>Carbs, insulin and forecast</h3>
 <p>Used for active carbs (AC), the carb and insulin curves on the graph, and the estimate. Enter the values from your pump profile.</p>
 <div class="row"><label>Correction factor (mg/dL per unit)<input id="isf" name="isf" type="number" min="0" max="400"><small>0 hides the estimate and forecast.</small></label>
 <label>Carb ratio (grams per unit)<input id="cr" name="cr" type="number" min="1" max="100"></label></div>
@@ -46,12 +59,7 @@ a{color:var(--accent)}
 <label>Scheduled basal, local time<input id="sched" name="sched" placeholder="0:00=2.2,6:30=1.8,12:00=2.2" autocomplete="off"><small>Basal above or below this counts as extra or missing insulin.</small></label>
 <p style="border:2px solid #c00;background:#fee;color:#600;padding:6px"><b>&#9888; Forecast warning:</b> the forecast depends entirely on every carb eaten being logged in Gluroo. Carbs eaten but not logged (snacks, drinks, glucose tabs) make it read low; exercise, illness and stress are not in it at all. It is a picture, not a dosing tool.</p>
 <label>Forecast line for the next hour<select id="forecast" name="forecast"><option value="1">Show</option><option value="0">Hide</option></select></label>
-</section>
-<section id="dexSection"><h2>Dexcom Share</h2>
-<p>Use the Dexcom account of the person wearing the sensor (the login in their Dexcom G6/G7 app), not a Follow account. Share must be on in their app.</p>
-<label>Username, email or phone<input id="dexuser" name="dexuser" autocomplete="off"></label>
-<label>Password<input id="dexpw" name="dexpw" type="password" autocomplete="new-password"><small id="dexpwHint"></small></label>
-<label>Account region<select id="region" name="region"><option value="0">United States</option><option value="1">Outside the United States</option></select></label>
+</div>
 </section>
 <section><h2>Display</h2>
 <div class="row"><label>Units<select id="units" name="units"><option value="0">mg/dL</option><option value="1">mmol/L</option></select></label>
@@ -101,20 +109,21 @@ a{color:var(--accent)}
 <p><a href="/update">Update firmware</a></p>
 </main><script>
 const $=id=>document.getElementById(id)
-function srcChanged(){const ns=$("src").value=="1";$("nsSection").hidden=!ns;$("dexSection").hidden=ns}
+function srcChanged(){const ns=$("src1").checked,dex=$("src0").checked;$("nsSection").hidden=!ns;$("dexSection").hidden=!dex}
 const keepHint="Saved. Leave empty to keep it."
 async function load(){
   try{
     for(let h=0;h<24;h++){const o=document.createElement("option");o.value=h;o.textContent="At start-up and daily at "+String(h).padStart(2,"0")+":00 ("+((h+11)%12+1)+(h<12?" AM":" PM")+")";$("updhour").append(o)}
     const s=await (await fetch("/api/settings")).json()
     fetch("/api/panel").then(r=>r.json()).then(p=>{$("rot").value=p.rot}).catch(()=>{})
-    for(const k of ["ssid","dexuser","region","src","nsurl","treat","isf","cr","carbmin","cpeak","sched","forecast","autoupd","updhour","stale","units","h24","tz","bright","nstart","nend","nbright","ulow","low","high","uhigh"]) if(k in s) $(k).value=s[k]
+    for(const k of ["ssid","dexuser","region","nsurl","treat","isf","cr","carbmin","cpeak","sched","forecast","autoupd","updhour","stale","units","h24","tz","bright","nstart","nend","nbright","ulow","low","high","uhigh"]) if(k in s) $(k).value=s[k]
     $("ndim").checked=!!s.ndim
     $("updsec").hidden=!s.autoupdOk
     $("nbrightOut").textContent=$("nbright").value+"%"
     $("wifipwHint").textContent=s.hasWifiPassword?keepHint+" Choosing another network forgets it.":""
     $("dexpwHint").textContent=s.hasDexcomPassword?keepHint+" Changing the username forgets it.":""
     $("nstokenHint").textContent=s.hasNsToken?keepHint+" Changing the URL forgets it.":""
+    if(s.src!==undefined)$(s.src==1?"src1":"src0").checked=true
     srcChanged()
     $("adminHint").textContent=s.hasAdminPassword?"A password is set. Leave empty to keep it.":"No password set."
     $("brightOut").textContent=$("bright").value+"%"

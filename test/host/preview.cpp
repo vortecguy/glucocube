@@ -301,10 +301,20 @@ int main() {
     s.mode = ScreenMode::Setup;
     s.clockValid = false;
     s.title = "Welcome to GlucoCube";
-    s.line1 = "On your phone, join WiFi";
-    s.line2 = "\"GlucoCube-Setup\" and open";
-    s.line3 = "http://192.168.4.1";
+    s.line1 = "Scan, or join GlucoCube-Setup:";
+    s.line2 = "k7mx3hq9tdwa";
+    s.line3 = "then open http://192.168.4.1";
+    s.qr = "WIFI:T:WPA;S:GlucoCube-Setup;P:k7mx3hq9tdwa;;";
     render("09-setup", s);
+
+    s = base(nullptr);
+    s.mode = ScreenMode::Error;
+    s.title = "WiFi lost: fix it here";
+    s.line1 = "Scan, or join GlucoCube-Setup:";
+    s.line2 = "k7mx3hq9tdwa";
+    s.line3 = "then open http://192.168.4.1";
+    s.qr = "WIFI:T:WPA;S:GlucoCube-Setup;P:k7mx3hq9tdwa;;";
+    render("09b-wifi-lost", s);
 
     s = base(nullptr);
     s.mode = ScreenMode::Error;

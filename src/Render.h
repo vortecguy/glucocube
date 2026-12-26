@@ -53,6 +53,7 @@ struct ScreenState {
     const char* line1 = "";
     const char* line2 = "";
     const char* line3 = "";
+    const char* qr = "";        // Setup / Error: text for a QR code (joining the setup hotspot); "" = none
 };
 
 void renderBand(Adafruit_GFX& gfx, U8G2_FOR_ADAFRUIT_GFX& u8, int16_t bandTop, const ScreenState& s);
