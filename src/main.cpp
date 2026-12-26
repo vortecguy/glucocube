@@ -292,6 +292,32 @@ void startMdns() {
     MDNS.addService("http", "tcp", 80);
 }
 
+#if !defined(ESP32)
+// After a long network outage (many WiFi rejoins) the ESP8266's heap can stay broken up: enough free in
+// total, but no block big enough for the full TLS receive buffer, so every fetch falls back to the small
+// one and fails against Gluroo's 16 KB records. Nothing frees it short of a restart, so if fetches have
+// failed for 10 minutes while the full buffer would not fit, restart (the readings are fetched again).
+void restartIfHeapStuck(bool fetchOk) {
+    static uint32_t stuckSinceMs = 0;
+    static bool stuck = false;
+    const uint32_t fullBuffer = 16384 + 325;
+    const uint32_t used = settings.source == DataSource::Nightscout ? nightscout::lastDiag().tlsBuffer
+                                                                    : dexcom::lastDiag().tlsBuffer;
+    const bool lowMemory = settings.source == DataSource::Nightscout && nightscout::lastDiag().lowMemory;
+    const bool cramped = lowMemory || (used != 0 && used < fullBuffer);
+    if (fetchOk || !cramped || WiFi.status() != WL_CONNECTED) {
+        stuck = false;
+        return;
+    }
+    if (!stuck) {
+        stuck = true;
+        stuckSinceMs = millis();
+    } else if (millis() - stuckSinceMs >= 10 * 60 * 1000UL) {
+        ESP.restart();
+    }
+}
+#endif
+
 void fetchIfDue() {
     if (credentialsRejected || !settings.hasSource()) return;
     if ((int32_t)(millis() - nextFetchMs) < 0) return;
@@ -315,6 +341,9 @@ void fetchIfDue() {
 #endif
     dirty = true;  // redraw (and take the drawing buffer back)
     lastResult = r;
+#if !defined(ESP32)
+    restartIfHeapStuck(r == dexcom::Result::Ok);
+#endif
     haveResult = true;
 
     if (r == dexcom::Result::Ok) {
