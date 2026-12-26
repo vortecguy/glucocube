@@ -57,7 +57,7 @@ On its first start, GlucoCube opens a setup hotspot and shows how to join it:
 
 1. Point your phone's camera at the QR code on the screen and tap the WiFi prompt, or join the WiFi network **GlucoCube-Setup** with the password shown under the code. Each GlucoCube makes its own password. The settings page usually opens by itself. If it doesn't, open `http://192.168.4.1`.
 2. Choose your WiFi network and enter its password.
-3. Choose the glucose source and enter the Dexcom Share login, or the Nightscout/Gluroo URL and token. For Nightscout/Gluroo, also enter your correction factor, carb ratio, carb absorption time and scheduled basal. **Enter your own**: the defaults are one person's pump profile.
+3. Choose the glucose source and enter the Dexcom Share login, or the Nightscout/Gluroo URL and token. For Nightscout/Gluroo, also enter your correction factor, carb ratio, carb absorption time and scheduled basal. **Enter your own**: the defaults are one person's pump profile. Not on a pump, or not counting carbs? Set **Active carbs**, **Insulin on board** or the **forecast** to Hide.
 4. Choose units, clock format, time zone, brightness and glucose limits, then tap **Save and restart**.
 
 Once it is on your WiFi, the screen shows its settings address, such as `http://192.168.1.50`. It also answers at `http://glucocube-<id>.local` on most networks. Set a **settings password** on the settings page so others on your WiFi can't change it.
@@ -69,7 +69,7 @@ Touch the **spot on top of the case**:
 ![Tap switches between the large view and the normal view; holding for 2 seconds switches between the normal view and the carbs and IOB view](img/touch-gestures.png)
 
 - **Tap:** the large value, readable across the room ↔ the normal view.
-- **Hold for 2 seconds:** a big value with the trend arrow and large **active carbs** and **IOB** tiles ↔ the normal view. This view needs Nightscout or Gluroo.
+- **Hold for 2 seconds:** a big value with the trend arrow and large **active carbs** and **IOB** tiles ↔ the normal view. This view needs Nightscout or Gluroo. With only one of the two turned on, it fills the width; with both hidden, holding shows the large value.
 
 The graph shows carbs and boluses on one scale, so you can see whether each bolus covered its meal:
 

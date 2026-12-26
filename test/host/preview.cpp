@@ -229,7 +229,7 @@ int main() {
     s.iobStale = true;
     render("26-gluroo-iob-old", s);
 
-    // Forecast off: the estimate uses BG - IOB x CF + AC x CF / CR.
+    // Forecast off: no forecast line and no estimate.
     s = gluroo(base(&lunch));
     s.treatments = &lunchT;
     glurooIob(s);
@@ -258,6 +258,36 @@ int main() {
     s.deviceIobCenti = -40;
     s.view = View::LargeOnBoard;
     render("32-large-onboard-negative-iob", s);
+
+    // Active carbs, IOB and the forecast each turned off (injections, or not counting carbs).
+    auto lunchScene = [&]() {
+        ScreenState st = gluroo(base(&lunch));
+        st.treatments = &lunchT;
+        glurooIob(st);
+        st.basals = &mealB;
+        return st;
+    };
+    s = lunchScene();
+    s.showIob = false;
+    render("35-carbs-only-no-iob", s);
+    s = lunchScene();
+    s.showCarbs = false;
+    render("36-iob-only-no-carbs", s);
+    s = lunchScene();
+    s.showCarbs = s.showIob = false;
+    render("37-no-carbs-no-iob", s);
+    s = lunchScene();
+    s.showIob = false;
+    s.view = View::LargeOnBoard;
+    render("38-large-carbs-only", s);
+    s = lunchScene();
+    s.showCarbs = false;
+    s.view = View::LargeOnBoard;
+    render("39-large-iob-only", s);
+    s = lunchScene();
+    s.showCarbs = s.showIob = false;
+    s.view = View::LargeOnBoard;
+    render("40-large-neither", s);
 
     // Carb and bolus bars share one gram scale (bolus x carb ratio), at least 10 g full height.
     // A small snack: 6 g with 0.8 u (covers 4 g), so the scale stays at 10 g.

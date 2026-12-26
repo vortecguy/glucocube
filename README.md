@@ -59,9 +59,12 @@ GlucoCube was tested on two TAPDRA "Mini Clock" units from [Walmart](https://www
 - Under the value, a pill shows **active carbs | insulin on board**. IOB is always Gluroo's own figure: the clock never counts it, so the insulin duration is set in one place, Gluroo. The pill turns gray, with **IOB old**, when Gluroo's figure is more than 10 minutes old by Gluroo's own time. A Nightscout site that sends no IOB gets active carbs only, and no estimate or forecast.
 - **est** is where BG ends up once the active carbs and insulin have acted: BG + active carbs × correction factor ÷ carb ratio − IOB × correction factor. You can check it by hand.
 - The graph runs an hour past now with a dotted **forecast** line. Along the bottom, a pink area shows carbs being absorbed and a blue line shows insulin acting, including basal above or below your scheduled rate. The insulin follows a standard rapid-acting curve, scaled from now on so the insulin still to act equals Gluroo's IOB. Where carbs outpace insulin the gap is bright pink.
+- The forecast line and **est** answer different questions, so they rarely match. The line shows the next hour only, following when carbs absorb and when insulin acts. **est** is where BG ends up once all active carbs and insulin have finished, however long that takes. Carbs often act faster than insulin, so the line can run ahead of est, or behind it.
 - Gluroo re-sends the last value with fresh timestamps while the phone is away from the sensor. GlucoCube spots these re-posts and ignores them, so a frozen value still counts as old.
 
 > **The forecast and estimate depend on every carb being logged.** Unlogged snacks or drinks make them read low; exercise, illness and stress are not in them. They use the correction factor, carb ratio and basal schedule from the settings page: **enter your own** (the defaults are one person's pump profile). They are a picture, not a dosing tool.
+
+Active carbs, IOB and the forecast (with the estimate) can each be hidden on the settings page, for example on injections rather than a pump, or when not counting carbs. The forecast needs both active carbs and IOB, so hiding either one hides it too. With IOB hidden, the device doesn't fetch it at all.
 
 ### Touch (NM-TV)
 

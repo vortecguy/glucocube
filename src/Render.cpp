@@ -216,9 +216,17 @@ bool showsTreatments(const ScreenState& s) { return s.treatments != nullptr && s
 // is never counted here.
 bool iobCurrent(const ScreenState& s) { return s.haveDeviceIob && !s.iobStale; }
 
+// Each can be turned off in the settings (people on injections may want neither). The forecast and the
+// estimate need both: without either they would leave out half of what moves BG.
+bool forecastOn(const ScreenState& s) { return s.forecast && s.showCarbs && s.showIob; }
+bool curvesOn(const ScreenState& s) { return s.showCarbs || s.showIob; }
+// Something to put in the pill or the tiles: carbs, or an IOB from Gluroo.
+bool onBoardShown(const ScreenState& s) { return showsTreatments(s) && (s.showCarbs || (s.showIob && s.haveDeviceIob)); }
+
 // --- Graph geometry: history up to now, then (with treatments) a strip of the future for the forecast.
 
-int futureMin(const ScreenState& s) { return showsTreatments(s) ? s.futureMinutes : 0; }
+// The future strip holds the forecast and the projected curves: none of them, no strip.
+int futureMin(const ScreenState& s) { return showsTreatments(s) && curvesOn(s) ? s.futureMinutes : 0; }
 float pxPerSecond(const ScreenState& s) {
     return (float)(GRAPH_RIGHT - GRAPH_LEFT) / (HISTORY_SECONDS + futureMin(s) * 60);
 }
@@ -281,8 +289,8 @@ void prepareFrame(const ScreenState& s) {
     float top = 0;
     for (int16_t x = GRAPH_LEFT; x <= GRAPH_RIGHT; x++) {
         const int64_t t = xTime(s, x);
-        frame.carb[x] = clampByte(model.carbRate(t));
-        frame.insulin[x] = s.carbRatio > 0 ? clampByte(model.insulinActivity(t) * s.carbRatio) : 0;
+        frame.carb[x] = s.showCarbs ? clampByte(model.carbRate(t)) : 0;
+        frame.insulin[x] = s.showIob && s.carbRatio > 0 ? clampByte(model.insulinActivity(t) * s.carbRatio) : 0;
         if (frame.carb[x] > top) top = frame.carb[x];
         if (frame.insulin[x] > top) top = frame.insulin[x];
     }
@@ -294,14 +302,14 @@ void prepareFrame(const ScreenState& s) {
             break;
         }
     }
-    frame.bells = true;
+    frame.bells = curvesOn(s);
 
-    if (!model.canForecast() || ageMinutes(s) >= s.staleMinutes) return;  // never project from an old value
+    if (!forecastOn(s) || !model.canForecast() || ageMinutes(s) >= s.staleMinutes) return;  // never project from an old value
     const Reading& r = s.readings->latest();
     // "est": BG + AC x CF / CR - IOB x CF, with Gluroo's IOB, so it can be checked by hand.
     const int ac = carbsOnBoard(*s.treatments, s.now, s.carbMinutes, s.carbPeakMin);
     frame.est = (int)lroundf(r.mgdl + ac * (float)s.isf / s.carbRatio - s.deviceIobCenti / 100.0f * s.isf);
-    if (s.forecast) {
+    {
         const float perGram = (float)s.isf / s.carbRatio;
         const int64_t end = s.now + (int64_t)futureMin(s) * 60;
         float bg = r.mgdl;
@@ -590,26 +598,30 @@ void drawOnBoard(Band& b, const ScreenState& s, bool stale) {
     char carbs[8], ins[10];
     snprintf(carbs, sizeof carbs, "%dg", carbsOnBoard(*s.treatments, s.now, s.carbMinutes, s.carbPeakMin));
     const uint8_t* font = u8g2_font_helvB12_tf;
-    const int16_t cw = b.textWidth(font, carbs) + 12;
+    const bool withCarbs = s.showCarbs, withIob = s.showIob && s.haveDeviceIob;
+    const int16_t cw = withCarbs ? b.textWidth(font, carbs) + 12 : 0;
     int16_t iw = 0;
-    const bool grayed = stale || s.iobStale;
+    const bool iobOld = s.showIob && s.iobStale;
+    const bool grayed = stale || iobOld;
     const uint16_t carbFill = grayed ? DIM : CARBS, insFill = grayed ? DIM : PILL_INSULIN;
     const uint16_t textColor = grayed ? GRAY : PILL_TEXT;
-    if (s.haveDeviceIob) {
+    if (withIob) {
         formatUnits(s.deviceIobCenti, ins, sizeof ins);
         iw = b.textWidth(font, ins) + 12;
         b.roundRect(left, top, cw + iw, h, 6, insFill);
-        b.roundRect(left, top, cw + 6, h, 6, carbFill);
-        b.fillRect(left + cw, top, 6, h, insFill);
-        if (grayed) b.vline(left + cw, top + 3, h - 6, BLACK);
+        if (withCarbs) {
+            b.roundRect(left, top, cw + 6, h, 6, carbFill);
+            b.fillRect(left + cw, top, 6, h, insFill);
+            if (grayed) b.vline(left + cw, top + 3, h - 6, BLACK);
+        }
         b.textCentered(font, left + cw + iw / 2, top + 15, ins, textColor);
     } else {
         b.roundRect(left, top, cw, h, 6, carbFill);
     }
-    b.textCentered(font, left + cw / 2, top + 15, carbs, textColor);
+    if (withCarbs) b.textCentered(font, left + cw / 2, top + 15, carbs, textColor);
 
     const int16_t x = left + cw + iw + 6;
-    if (!stale && s.iobStale) {
+    if (!stale && iobOld) {
         b.text(u8g2_font_helvR10_tf, x, top + 15, "IOB old", GRAY);
     } else if (!stale && frame.haveEst) {
         char v[8];
@@ -632,7 +644,7 @@ void drawValueAndGraph(Band& b, const ScreenState& s) {
     drawTopBar(b, s);
 
     drawValue(b, s, u8g2_font_logisoso62_tn, u8g2_font_logisoso42_tr, 8, 104, false, stale);
-    if (showsTreatments(s)) {
+    if (onBoardShown(s)) {
         drawOnBoard(b, s, stale);
     } else {
         const char* unit = s.units == Units::MmolL ? "mmol/L" : "mg/dL";
@@ -736,15 +748,23 @@ void drawLargeOnBoard(Band& b, const ScreenState& s) {
     } else {
         snprintf(ins, sizeof ins, "--");
     }
-    const int16_t lx = 4, rx = 4 + tileW + gap;
-    b.roundRect(lx, top, tileW, h, 10, carbsGray ? DIM : CARBS);
-    b.roundRect(rx, top, tileW, h, 10, iobGray ? DIM : PILL_INSULIN);
-    const uint16_t ct = carbsGray ? GRAY : PILL_TEXT, it = iobGray ? GRAY : PILL_TEXT;
-    b.textCentered(u8g2_font_helvB10_tf, lx + tileW / 2, top + 17, "ACTIVE CARBS", ct);
-    b.textCentered(u8g2_font_helvB10_tf, rx + tileW / 2, top + 17, !stale && s.iobStale ? "IOB OLD" : "IOB", it);
-    const uint8_t* big = u8g2_font_logisoso42_tr;
-    b.textCentered(b.textWidth(big, carbs) <= tileW - 4 ? big : u8g2_font_logisoso34_tr, lx + tileW / 2, top + 67, carbs, ct);
-    b.textCentered(b.textWidth(big, ins) <= tileW - 4 ? big : u8g2_font_logisoso34_tr, rx + tileW / 2, top + 67, ins, it);
+    // Both tiles side by side, or the one turned on across the whole width.
+    auto tile = [&](int16_t x, int16_t w, const char* label, const char* value, bool gray, uint16_t fill) {
+        b.roundRect(x, top, w, h, 10, gray ? DIM : fill);
+        const uint16_t c = gray ? GRAY : PILL_TEXT;
+        b.textCentered(u8g2_font_helvB10_tf, x + w / 2, top + 17, label, c);
+        const uint8_t* big = u8g2_font_logisoso42_tr;
+        b.textCentered(b.textWidth(big, value) <= w - 4 ? big : u8g2_font_logisoso34_tr, x + w / 2, top + 67, value, c);
+    };
+    const char* iobLabel = !stale && s.iobStale ? "IOB OLD" : "IOB";
+    if (s.showCarbs && s.showIob) {
+        tile(4, tileW, "ACTIVE CARBS", carbs, carbsGray, CARBS);
+        tile(4 + tileW + gap, tileW, iobLabel, ins, iobGray, PILL_INSULIN);
+    } else if (s.showCarbs) {
+        tile(4, W - 8, "ACTIVE CARBS", carbs, carbsGray, CARBS);
+    } else {
+        tile(4, W - 8, iobLabel, ins, iobGray, PILL_INSULIN);
+    }
 }
 
 void drawMessage(Band& b, const ScreenState& s, uint16_t titleColor) {
@@ -836,7 +856,7 @@ void renderBand(Adafruit_GFX& gfx, U8G2_FOR_ADAFRUIT_GFX& u8, int16_t bandTop, c
         case ScreenMode::Glucose:
             if (s.readings == nullptr || s.readings->empty()) {
                 drawMessage(b, s, WHITE);
-            } else if (s.view == View::LargeOnBoard && showsTreatments(s)) {
+            } else if (s.view == View::LargeOnBoard && showsTreatments(s) && curvesOn(s)) {
                 drawLargeOnBoard(b, s);
             } else if (s.view != View::ValueAndGraph) {
                 drawLargeValue(b, s);

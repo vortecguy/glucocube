@@ -48,7 +48,11 @@ h3{font-size:.95rem;margin:4px 0 0}
 <p>For Gluroo, open Gluroo &gt; Menu &gt; Settings &gt; Global Connect (Nightscout) and copy the URL and the API secret token.</p>
 <label>URL<input id="nsurl" name="nsurl" placeholder="https://abc123.ns.gluroo.com" autocomplete="off"></label>
 <label>Token or API secret <small>(Nocturne: its noc_ token)</small><input id="nstoken" name="nstoken" type="password" autocomplete="new-password"><small id="nstokenHint"></small></label>
-<label>Boluses, carbs and IOB<select id="treat" name="treat"><option value="1">Show</option><option value="0">Hide</option></select></label>
+<label>Boluses and carbs<select id="treat" name="treat" onchange="showChanged()"><option value="1">Show</option><option value="0">Hide</option></select></label>
+<div id="treatMore">
+<div class="row"><label>Active carbs<select id="showac" name="showac" onchange="showChanged()"><option value="1">Show</option><option value="0">Hide</option></select></label>
+<label>Insulin on board (IOB)<select id="showiob" name="showiob" onchange="showChanged()"><option value="1">Show</option><option value="0">Hide</option></select></label></div>
+<small>On injections rather than a pump, or not counting carbs? Hide what you don't use. The forecast needs both.</small>
 <small>IOB is Gluroo's own figure, so the insulin duration is set in Gluroo, not here. A Nightscout site without IOB shows active carbs only. Dose from your pump's own IOB.</small>
 <h3>Carbs, insulin and forecast</h3>
 <p>Used for active carbs (AC), the carb and insulin curves on the graph, and the estimate. Enter the values from your pump profile.</p>
@@ -58,7 +62,8 @@ h3{font-size:.95rem;margin:4px 0 0}
 <label>Fastest absorption after (minutes)<input id="cpeak" name="cpeak" type="number" min="15" max="240"></label></div>
 <label>Scheduled basal, local time<input id="sched" name="sched" placeholder="0:00=1.0,8:00=1.2,20:00=0.9" autocomplete="off"><small>Basal above or below this counts as extra or missing insulin.</small></label>
 <p style="border:2px solid #c00;background:#fee;color:#600;padding:6px"><b>&#9888; Forecast warning:</b> the forecast depends entirely on every carb eaten being logged in Gluroo. Carbs eaten but not logged (snacks, drinks, glucose tabs) make it read low; exercise, illness and stress are not in it at all. It is a picture, not a dosing tool.</p>
-<label>Forecast line for the next hour<select id="forecast" name="forecast"><option value="1">Show</option><option value="0">Hide</option></select></label>
+<label>Forecast line and estimate (est)<select id="forecast" name="forecast"><option value="1">Show</option><option value="0">Hide</option></select><small id="forecastHint"></small></label>
+</div>
 </div>
 </section>
 <section><h2>Display</h2>
@@ -109,6 +114,8 @@ h3{font-size:.95rem;margin:4px 0 0}
 <p><a href="/update">Update firmware</a></p>
 </main><script>
 const $=id=>document.getElementById(id)
+function showChanged(){const on=$("treat").value=="1",both=$("showac").value=="1"&&$("showiob").value=="1";$("treatMore").hidden=!on
+  $("forecast").disabled=!both;$("forecastHint").textContent=both?"":"Off while active carbs or IOB are hidden."}
 function srcChanged(){const ns=$("src1").checked,dex=$("src0").checked;$("nsSection").hidden=!ns;$("dexSection").hidden=!dex}
 const keepHint="Saved. Leave empty to keep it."
 async function load(){
@@ -116,7 +123,7 @@ async function load(){
     for(let h=0;h<24;h++){const o=document.createElement("option");o.value=h;o.textContent="At start-up and daily at "+String(h).padStart(2,"0")+":00 ("+((h+11)%12+1)+(h<12?" AM":" PM")+")";$("updhour").append(o)}
     const s=await (await fetch("/api/settings")).json()
     fetch("/api/panel").then(r=>r.json()).then(p=>{$("rot").value=p.rot}).catch(()=>{})
-    for(const k of ["ssid","dexuser","region","nsurl","treat","isf","cr","carbmin","cpeak","sched","forecast","autoupd","updhour","stale","units","h24","tz","bright","nstart","nend","nbright","ulow","low","high","uhigh"]) if(k in s) $(k).value=s[k]
+    for(const k of ["ssid","dexuser","region","nsurl","treat","isf","cr","carbmin","cpeak","sched","forecast","showac","showiob","autoupd","updhour","stale","units","h24","tz","bright","nstart","nend","nbright","ulow","low","high","uhigh"]) if(k in s) $(k).value=s[k]
     $("ndim").checked=!!s.ndim
     $("updsec").hidden=!s.autoupdOk
     $("nbrightOut").textContent=$("nbright").value+"%"
@@ -124,7 +131,7 @@ async function load(){
     $("dexpwHint").textContent=s.hasDexcomPassword?keepHint+" Changing the username forgets it.":""
     $("nstokenHint").textContent=s.hasNsToken?keepHint+" Changing the URL forgets it.":""
     if(s.src!==undefined)$(s.src==1?"src1":"src0").checked=true
-    srcChanged()
+    srcChanged();showChanged()
     $("adminHint").textContent=s.hasAdminPassword?"A password is set. Leave empty to keep it.":"No password set."
     $("brightOut").textContent=$("bright").value+"%"
     const st=await (await fetch("/api/status")).json()

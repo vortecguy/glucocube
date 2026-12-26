@@ -133,7 +133,7 @@ dexcom::Result fetchNightscout(bool full) {
     // A third TLS connection right after two others sometimes cannot connect (the low-memory network
     // stack is still closing them), so a failed IOB request is retried first, on a fresh start.
     bool iobDone = false;
-    if (deviceIobPending && settings.showTreatments) {
+    if (deviceIobPending && settings.showTreatments && settings.showIob) {
         iobDone = fetchDeviceIob();
         deviceIobPending = !iobDone;
     }
@@ -153,7 +153,7 @@ dexcom::Result fetchNightscout(bool full) {
             haveTreatments = true;
             lastTreatmentsMs = millis();
         }
-        if (!iobDone) deviceIobPending = !fetchDeviceIob();
+        if (!iobDone && settings.showIob) deviceIobPending = !fetchDeviceIob();
     }
     return dexcom::Result::Ok;
 }
@@ -563,6 +563,8 @@ void setup() {
     screen.carbRatio = settings.carbRatio;
     screen.schedCenti = parseBasalSchedule(settings.basalSchedule.c_str(), schedSlots) ? schedSlots : nullptr;
     screen.forecast = settings.forecast;
+    screen.showCarbs = settings.showCarbs;
+    screen.showIob = settings.showIob;
     screen.staleMinutes = settings.staleMinutes;
     screen.limits = settings.limits;
     screen.units = settings.units;

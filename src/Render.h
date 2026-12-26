@@ -19,6 +19,7 @@ enum class ScreenMode : uint8_t {
 };
 
 // LargeOnBoard: a large value with the trend arrow, and big active carbs and IOB tiles (Nightscout/Gluroo).
+// With both of those turned off it shows as LargeValue.
 enum class View : uint8_t { ValueAndGraph, LargeValue, LargeOnBoard };
 
 struct ScreenState {
@@ -37,7 +38,9 @@ struct ScreenState {
     int carbRatio = 0;                            // grams per unit
     const uint16_t* schedCenti = nullptr;         // scheduled basal, 48 half-hour slots (local), u/hr x 100
     int32_t utcOffset = 0;                        // local time = UTC + this (seconds)
-    bool forecast = true;                         // dotted forecast line in the future strip
+    bool forecast = true;                         // dotted forecast line in the future strip, and "est"
+    bool showCarbs = true;                        // active carbs: in the pill, the tile and the pink curve
+    bool showIob = true;                          // IOB: in the pill, the tile and the blue insulin line
     int futureMinutes = 60;                       // with treatments, the graph runs this far past now
     Limits limits;
     Units units = Units::MgDl;

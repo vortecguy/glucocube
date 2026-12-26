@@ -151,6 +151,8 @@ void sendSettings() {
     doc["cpeak"] = settings.carbPeakMin;
     doc["sched"] = settings.basalSchedule;
     doc["forecast"] = settings.forecast ? 1 : 0;
+    doc["showac"] = settings.showCarbs ? 1 : 0;
+    doc["showiob"] = settings.showIob ? 1 : 0;
     doc["autoupd"] = settings.autoUpdate ? 1 : 0;
     doc["updhour"] = settings.updateHour;
 #if defined(GTV_AUTO_UPDATE)
@@ -254,6 +256,8 @@ void save() {
         s.basalSchedule = sched;
     }
     s.forecast = intArg("forecast", s.forecast ? 1 : 0) == 1;
+    s.showCarbs = intArg("showac", s.showCarbs ? 1 : 0) == 1;
+    s.showIob = intArg("showiob", s.showIob ? 1 : 0) == 1;
     s.autoUpdate = intArg("autoupd", s.autoUpdate ? 1 : 0) == 1;
     if (server.hasArg("updhour") && server.arg("updhour").length()) s.updateHour = constrain(intArg("updhour", 12), -1, 23);
     if (server.hasArg("stale") && server.arg("stale").length()) s.staleMinutes = constrain(intArg("stale", 15), 6, 60);

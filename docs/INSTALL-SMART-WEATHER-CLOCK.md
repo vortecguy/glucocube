@@ -50,7 +50,7 @@ The screen shows **Welcome to GlucoCube**:
 2. Choose your WiFi network and enter its password.
 3. Choose the glucose source:
    - **Dexcom Share:** enter the sensor wearer's Dexcom login and choose the account region.
-   - **Nightscout or Gluroo:** enter the URL and the access token. In Gluroo they are under Menu > Settings > Global Connect (Nightscout). Then enter the correction factor, carb ratio, carb absorption time and scheduled basal from your pump profile. They drive the active carbs, the estimate and the forecast, so **replace the defaults with your own**. There is no insulin duration to enter: insulin on board comes from Gluroo, so the duration is set there.
+   - **Nightscout or Gluroo:** enter the URL and the access token. In Gluroo they are under Menu > Settings > Global Connect (Nightscout). Then enter the correction factor, carb ratio, carb absorption time and scheduled basal from your pump profile. They drive the active carbs, the estimate and the forecast, so **replace the defaults with your own**. There is no insulin duration to enter: insulin on board comes from Gluroo, so the duration is set there. Not on a pump, or not counting carbs? Set **Active carbs**, **Insulin on board** or the **forecast** to Hide.
 4. Check the display settings, the glucose limits and when a reading counts as stale, then tap **Save and restart**.
 
 ![GlucoCube settings: WiFi and glucose source](img/install/05-settings-top.jpg)

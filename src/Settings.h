@@ -37,7 +37,9 @@ struct Settings {
     uint16_t carbMinutes = 300;  // carbs are absorbed over this
     uint16_t carbPeakMin = 60;   // fastest absorption this long after eating
     String basalSchedule;        // local time, u/hr, e.g. "0:00=1.0,8:00=1.2"; empty = not used
-    bool forecast = true;        // forecast BG line for the next hour, and the estimate
+    bool forecast = true;        // forecast BG line for the next hour, and the estimate (needs both below)
+    bool showCarbs = true;       // active carbs on the screen; off for people who don't count them
+    bool showIob = true;         // Gluroo's IOB on the screen (off: not even fetched)
     bool autoUpdate = false;     // install new releases by itself: at start-up and once a day
     int8_t updateHour = 12;      // local hour of the daily check; -1 = only at start-up
     uint8_t staleMinutes = 15;   // BG older than this is shown as stale ("NO NEW BG")
