@@ -35,20 +35,10 @@
   .view b { color: var(--ink); font-size: 12.5px; display: block; }
   .caption { font-size: 11px; color: var(--muted); text-align: center; margin-top: -4px; }
 
-  /* The NM-TV-154: white case, LEDs above and below the screen, touch spot on top. */
-  .nmtv { position: relative; display: inline-grid; justify-items: center; padding-top: var(--top); --w: 2.25in; --top: 11px; }
-  .nmtv .lid { position: absolute; top: 0; left: 6%; right: 6%; height: var(--top); border-radius: 10px 10px 0 0; background: linear-gradient(180deg, #e9edef, #d4dade); }
-  .nmtv .touch { position: absolute; top: 3px; left: 50%; transform: translateX(-50%); width: 20%; height: 7px; border-radius: 99px; background: #b9c3c9; box-shadow: inset 0 1px 2px rgba(0,0,0,.25); }
-  .nmtv .body { width: var(--w); padding: calc(var(--w) * .085) calc(var(--w) * .1) calc(var(--w) * .11);
-                background: linear-gradient(165deg, #ffffff, #eef2f4 60%, #dfe5e8); border-radius: calc(var(--w) * .07);
-                box-shadow: 0 16px 30px rgba(10,20,25,.22), inset 0 1px 0 #fff, inset 0 -3px 6px rgba(0,0,0,.06);
-                display: grid; justify-items: center; gap: calc(var(--w) * .035); }
-  .nmtv .leds { display: flex; gap: calc(var(--w) * .05); }
-  .nmtv .leds i { width: 8px; height: 8px; border-radius: 50%; background: #fffbe8; box-shadow: 0 0 6px 2px rgba(255,230,140,.8); }
-  .nmtv .leds i.y { background: #ffe066; box-shadow: 0 0 6px 2px rgba(255,200,40,.85); }
-  .nmtv .bezel { background: #0b0d0f; padding: calc(var(--w) * .035); border-radius: calc(var(--w) * .03); }
-  .nmtv .bezel img { display: block; width: calc(var(--w) * .73); height: calc(var(--w) * .73); image-rendering: pixelated; }
-
+  /* The NM-TV-154 photo; the firmware's screen is fitted into its window in perspective. */
+  .dev { position: relative; width: 232px; }
+  .dev .photo { display: block; width: 100%; height: auto; }
+  .dev .scr { position: absolute; left: 0; top: 0; width: 240px; height: 240px; transform-origin: 0 0; transform: matrix3d(0.423515,0.0845382,0,-0.000361921,0.0367636,0.589917,0,0.000486226,0,0,1,0,10.8663,78.7843,0,1); image-rendering: pixelated; border-radius: 2px; }
   .features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
   .card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px 11px; display: grid; gap: 6px; align-content: start; }
   .card h3 { font-size: 14.5px; display: flex; align-items: center; gap: 7px; }
@@ -91,17 +81,14 @@
   </header>
 
   <div class="hero">
-    <div class="nmtv"><div class="lid"></div><div class="touch"></div>
-      <div class="body"><div class="leds"><i></i><i></i></div>
-        <div class="bezel"><img src="screens/20-gluroo-meal.png" alt="191 mg/dL rising, 49 g active carbs and 7.5 u on board, a 3-hour graph with carb and bolus bars and a forecast"></div>
-        <div class="leds"><i></i><i class="y"></i><i class="y"></i></div></div></div>
+    <div class="dev"><img class="photo" src="img/nmtv-photo.jpg" alt="The NM-TV-154: a white cube with a touch spot on top"><img class="scr" src="screens/20-gluroo-meal.png" alt="191 mg/dL rising, 49 g active carbs and 7.5 u on board, a 3-hour graph with carb and bolus bars and a forecast"></div>
     <div class="views">
       <div class="view"><img src="screens/08-large-view.png" alt="Large view: 169 and a trend arrow"><div><b>Tap: large view</b>Readable across the room</div></div>
       <div class="view"><img src="screens/29-large-onboard.png" alt="Carbs and IOB view: 191, 49 g active carbs, 7.5 u IOB"><div><b>Hold: carbs and IOB</b>Big value, arrow, active carbs and insulin on board</div></div>
       <div class="view"><img src="screens/34-scale-60g-meal.png" alt="A 60 g meal and a matching 12 u bolus drawn the same height"><div><b>Bolus vs carbs</b>Same height bars: covered. A shorter blue bar: under-bolused</div></div>
     </div>
   </div>
-  <div class="caption">NM-TV-154 illustration: get one at <b style="color:var(--green)">amazon.com/dp/B0FKBDXXM3</b>. Every screen is drawn by the firmware itself, with made-up data.</div>
+  <div class="caption">NM-TV-154: get one at <b style="color:var(--green)">amazon.com/dp/B0FKBDXXM3</b>. Every screen is drawn by the firmware itself, with made-up data.</div>
 
   <section class="features">
     <div class="card"><h3><i style="background:var(--green)"></i>At a glance</h3>
