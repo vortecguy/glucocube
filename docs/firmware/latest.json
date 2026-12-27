@@ -1,13 +1,13 @@
 {
-  "version": "0.2.0-beta6",
+  "version": "0.2.0-beta7",
   "esp32": {
-    "file": "glucocube-nm-tv-0.2.0-beta6-update.bin",
-    "size": 1266992,
-    "sha256": "5aebac10e0e860455526dffadb5ad857196289a20b205e1ea74c8e435f138fe3"
+    "file": "glucocube-nm-tv-0.2.0-beta7-update.bin",
+    "size": 1299360,
+    "sha256": "29c79b4175e48743198cd433e23b91df26aa0a7459a3593d4c897c9c4f1b2152"
   },
   "esp8266": {
-    "file": "glucocube-0.2.0-beta6.bin.gz",
-    "size": 488884,
-    "sha256": "5c10806e24748f60a0644367c5ad685aa7146ba60cc714980f1143fccdb07cf3"
+    "file": "glucocube-0.2.0-beta7.bin.gz",
+    "size": 502506,
+    "sha256": "74c504b097d9d3983756d53062234055fdf3ad46032ea51f76ae4f42084aee5f"
   }
 }
