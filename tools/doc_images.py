@@ -25,23 +25,10 @@ body { font-family: -apple-system, "Segoe UI", Roboto, system-ui, sans-serif; co
 h1, h2, h3, b.t { font-family: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif; }
 .scr { display: block; image-rendering: pixelated; border-radius: 3px; background: #000; }
 
-/* NM-TV-154: white case, LEDs above and below the screen, touch spot on top. */
-.nmtv { position: relative; display: inline-grid; justify-items: center; padding-top: var(--top); }
-.nmtv .lid { position: absolute; top: 0; left: 6%; right: 6%; height: var(--top); border-radius: 10px 10px 0 0;
-             background: linear-gradient(180deg, #e9edef, #d4dade); }
-.nmtv .touch { position: absolute; top: calc(var(--top) * .22); left: 50%; transform: translateX(-50%);
-               width: calc(var(--w) * .2); height: calc(var(--top) * .5); border-radius: 99px;
-               background: #b9c3c9; box-shadow: inset 0 1px 2px rgba(0,0,0,.25); }
-.nmtv .body { width: var(--w); padding: calc(var(--w) * .085) calc(var(--w) * .1) calc(var(--w) * .11);
-              background: linear-gradient(165deg, #ffffff, #eef2f4 60%, #dfe5e8); border-radius: calc(var(--w) * .07);
-              box-shadow: 0 18px 34px rgba(10,20,25,.22), inset 0 1px 0 #fff, inset 0 -3px 6px rgba(0,0,0,.06);
-              display: grid; justify-items: center; gap: calc(var(--w) * .035); }
-.nmtv .leds { display: flex; gap: calc(var(--w) * .05); }
-.nmtv .leds i { width: calc(var(--w) * .03); height: calc(var(--w) * .03); border-radius: 50%;
-                background: #fffbe8; box-shadow: 0 0 6px 2px rgba(255,230,140,.8); }
-.nmtv .leds i.y { background: #ffe066; box-shadow: 0 0 6px 2px rgba(255,200,40,.85); }
-.nmtv .bezel { background: #0b0d0f; padding: calc(var(--w) * .035); border-radius: calc(var(--w) * .03); }
-.nmtv .bezel img { width: calc(var(--w) * .73); height: calc(var(--w) * .73); }
+/* NM-TV-154: product photo, with the firmware's screen fitted into its window in perspective. */
+.nmtv { position: relative; display: inline-block; }
+.nmtv .photo { display: block; width: 100%; height: auto; }
+.nmtv .scr { position: absolute; left: 0; top: 0; width: 240px; height: 240px; transform-origin: 0 0; border-radius: 2px; }
 
 /* Smart Weather Clock: dark cube. */
 .clock { display: inline-grid; place-items: center; width: var(--w); height: var(--w); border-radius: 7%;
@@ -53,12 +40,27 @@ h1, h2, h3, b.t { font-family: ui-rounded, "SF Pro Rounded", -apple-system, syst
 """
 
 
+# The NM-TV-154 photo (docs/img/nmtv-photo.jpg, 800 x 950, cable removed, screen blacked out) and the
+# corners of its screen window in that image: top left, top right, bottom right, bottom left.
+PHOTO_W = 800
+PHOTO_QUAD = [(37.47, 271.67), (424.87, 374.13), (406.27, 805.8), (60.8, 680.47)]
+
+
+def screen_matrix(w):
+    """CSS matrix3d that maps a 240 x 240 screen image onto the photo's screen window, photo drawn w px wide."""
+    k = w / PHOTO_W
+    (x0, y0), (x1, y1), (x2, y2), (x3, y3) = [(x * k, y * k) for x, y in PHOTO_QUAD]
+    dx1, dx2, dy1, dy2 = x1 - x2, x3 - x2, y1 - y2, y3 - y2
+    sx, sy = x0 - x1 + x2 - x3, y0 - y1 + y2 - y3
+    den = dx1 * dy2 - dx2 * dy1
+    g, h = (sx * dy2 - dx2 * sy) / den, (dx1 * sy - sx * dy1) / den
+    a, b, d, e, s = x1 - x0 + g * x1, x3 - x0 + h * x3, y1 - y0 + g * y1, y3 - y0 + h * y3, 1 / 240
+    return ",".join(f"{v:.6g}" for v in [a * s, d * s, 0, g * s, b * s, e * s, 0, h * s, 0, 0, 1, 0, x0, y0, 0, 1])
+
+
 def nmtv(screen, w=260):
-    top = max(10, w // 18)
-    return (f'<div class="nmtv" style="--w:{w}px;--top:{top}px"><div class="lid"></div><div class="touch"></div>'
-            f'<div class="body"><div class="leds"><i></i><i></i></div>'
-            f'<div class="bezel"><img class="scr" src="{SCREENS / screen}.png" alt=""></div>'
-            f'<div class="leds"><i></i><i class="y"></i><i class="y"></i></div></div></div>')
+    return (f'<div class="nmtv" style="width:{w}px"><img class="photo" src="{IMG / "nmtv-photo.jpg"}" alt="">'
+            f'<img class="scr" style="transform:matrix3d({screen_matrix(w)})" src="{SCREENS / screen}.png" alt=""></div>')
 
 
 def clock(screen, w=220):
@@ -84,10 +86,10 @@ def shot(name, html, w, h):
 def device_picture():
     body = f"""<div style="padding:30px 20px;display:grid;justify-items:start;gap:14px">
       <div style="position:relative">{nmtv('20-gluroo-meal', 300)}
-        <div class="callout" style="position:absolute;left:336px;top:-6px;width:220px"><b>Touch spot</b> on top of the case: tap or hold</div>
-        <svg style="position:absolute;left:186px;top:2px" width="150" height="20"><path d="M2 12 H140" stroke="#2f9e6e" stroke-width="2.5" fill="none"/><circle cx="4" cy="12" r="4" fill="#2f9e6e"/></svg>
-        <div class="callout" style="position:absolute;left:336px;top:50px;width:220px"><b>LEDs</b> above and below the screen are wired to power and stay on</div>
-        <div class="callout" style="position:absolute;left:336px;top:300px;width:220px"><b>USB-C</b>: power, and data for the first install</div>
+        <div class="callout" style="position:absolute;left:336px;top:28px;width:220px"><b>Touch spot</b> on top of the case: tap or hold</div>
+        <svg style="position:absolute;left:150px;top:37px" width="184" height="20"><path d="M6 12 H180" stroke="#2f9e6e" stroke-width="2.5" fill="none"/><circle cx="6" cy="12" r="4" fill="#2f9e6e"/></svg>
+        <div class="callout" style="position:absolute;left:336px;top:120px;width:220px"><b>LEDs</b> above and below the screen are wired to power and stay on</div>
+        <div class="callout" style="position:absolute;left:336px;top:290px;width:220px"><b>USB-C</b>: power, and data for the first install</div>
       </div></div>"""
     shot("nm-tv", page(body), 620, 430)
 
