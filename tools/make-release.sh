@@ -51,6 +51,8 @@ FW=docs/firmware
 rm -rf "$FW"
 mkdir -p "$FW"
 cp "$OUT/glucocube-nm-tv-$V-update.bin" "$OUT/glucocube-$V.bin.gz" "$FW/"
+# Shown under the file list on GitHub: people browse here looking for the first-install image.
+cp tools/firmware-README.md "$FW/README.md"
 "$PY" - "$V" "$FW" <<'EOF'
 import hashlib, json, pathlib, sys
 v, fw = sys.argv[1], pathlib.Path(sys.argv[2])
